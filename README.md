@@ -49,3 +49,14 @@ utilisateurs.findAll(idPair);  // même filtre réutilisé pour les utilisateurs
 ```
 
 Les génériques Java sont invariants : `Predicate<Identifiable<Long>>` n'est pas un sous-type de `Predicate<Tache>`, même si `Tache` implémente `Identifiable<Long>`. Le joker `? super T` lève cette restriction.
+
+## Notes pour mardi : les transitions de statut
+
+Les règles de `Tache.changerStatut` sont codées avec des `if`. Ce qui nous gêne :
+
+- Les règles sont centralisées dans une seule méthode : chaque nouvelle règle ajoute un `if`, et la méthode grossit vite.
+- Seules deux transitions sont interdites. Tout le reste est permis, y compris des retours en arrière discutables (par exemple `TERMINEE -> EN_COURS`, ou `EN_REVUE -> A_FAIRE`).
+- Les transitions autorisées ne sont écrites nulle part de façon explicite : il faut lire tous les `if` pour les déduire.
+- Le comportement propre à chaque statut (par exemple ce qu'on peut modifier sur une tâche terminée) n'a pas d'endroit naturel où vivre.
+
+Le pattern **State** devrait donner à chaque statut sa propre classe, qui saura vers quels statuts elle peut aller.

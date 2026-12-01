@@ -1,5 +1,6 @@
 package fr.codingfactory.kanban.model;
 
+import fr.codingfactory.kanban.exception.TransitionInvalideException;
 import fr.codingfactory.kanban.repository.Identifiable;
 
 import java.time.LocalDate;
@@ -51,9 +52,21 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
         this.assigne = utilisateur;
     }
 
+    /**
+     * Change le statut de la tâche.
+     *
+     * @throws TransitionInvalideException pour TERMINEE -> A_FAIRE ou A_FAIRE -> TERMINEE
+     */
     public void changerStatut(Statut nouveauStatut) {
-        // Les règles de transition (TransitionInvalideException) seront ajoutées en partie 3
-        this.statut = Objects.requireNonNull(nouveauStatut, "Le statut ne peut pas être null");
+        Objects.requireNonNull(nouveauStatut, "Le statut ne peut pas être null");
+        // TODO mardi : remplacer ces if par le pattern State
+        if (statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE) {
+            throw new TransitionInvalideException(statut, nouveauStatut);
+        }
+        if (statut == Statut.A_FAIRE && nouveauStatut == Statut.TERMINEE) {
+            throw new TransitionInvalideException(statut, nouveauStatut);
+        }
+        this.statut = nouveauStatut;
     }
 
     public void ajouterEtiquette(String etiquette) {
