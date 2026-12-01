@@ -25,3 +25,27 @@ Résultat : le `HashSet` ne la retrouve plus. `contains(tache)` renvoie `false`,
 Renvoyer la liste interne permettrait à n'importe quel code extérieur de la modifier (`getTaches().add(...)`, `clear()`...) sans passer par `ajouterTache` ou `retirerTache`. Il pourrait ainsi contourner les règles du projet, par exemple ajouter deux fois la même tâche. C'est une rupture de l'**encapsulation**.
 
 En renvoyant une vue non modifiable (`Collections.unmodifiableList`), toute tentative de modification lève une `UnsupportedOperationException`. Le projet reste seul maître de son état interne.
+
+### Q4. Pourquoi la borne `T extends Identifiable<ID>` est-elle nécessaire dans `InMemoryRepository` ?
+
+Le repository range chaque entité dans une `Map<ID, T>` avec `entite.getId()` comme clé, et `save` vérifie que cet identifiant n'est pas null. Sans la borne, `T` pourrait être n'importe quel type (`String`, `Object`...) : le compilateur ne saurait pas que `T` possède une méthode `getId()`, et l'appel ne compilerait pas.
+
+La borne garantit à la compilation que toute entité stockée fournit un identifiant du bon type `ID`. Elle empêche aussi de créer un repository pour un type qui n'a pas d'identifiant.
+
+### Q5. Pourquoi `Predicate<? super T>` plutôt que `Predicate<T>` ?
+
+Un prédicat capable de tester un **sur-type** de `T` sait aussi tester un `T`. Avec `? super T`, la méthode accepte un `Predicate<Tache>`, mais aussi un `Predicate<Identifiable<Long>>` ou un `Predicate<Object>`. Cela permet d'écrire un filtre générique une seule fois et de le réutiliser pour plusieurs repositories (principe PECS : *Consumer Super*, le prédicat consomme des `T`).
+
+Exemple qui ne compilerait pas avec `Predicate<T>` :
+
+```java
+Predicate<Identifiable<Long>> idPair = e -> e.getId() % 2 == 0;
+
+Repository<Tache, Long> taches = new InMemoryRepository<>();
+Repository<Utilisateur, Long> utilisateurs = new InMemoryRepository<>();
+
+taches.findAll(idPair);        // erreur avec Predicate<Tache> : Predicate<Identifiable<Long>> n'est pas un Predicate<Tache>
+utilisateurs.findAll(idPair);  // même filtre réutilisé pour les utilisateurs
+```
+
+Les génériques Java sont invariants : `Predicate<Identifiable<Long>>` n'est pas un sous-type de `Predicate<Tache>`, même si `Tache` implémente `Identifiable<Long>`. Le joker `? super T` lève cette restriction.
