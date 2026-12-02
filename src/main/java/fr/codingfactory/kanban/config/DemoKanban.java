@@ -1,0 +1,173 @@
+package fr.codingfactory.kanban.config;
+
+import fr.codingfactory.kanban.exception.KanbanException;
+import fr.codingfactory.kanban.exception.TacheIntrouvableException;
+import fr.codingfactory.kanban.exception.TransitionInvalideException;
+import fr.codingfactory.kanban.model.Priorite;
+import fr.codingfactory.kanban.model.Statut;
+import fr.codingfactory.kanban.model.Tache;
+import fr.codingfactory.kanban.model.Utilisateur;
+import fr.codingfactory.kanban.service.Statistiques;
+import fr.codingfactory.kanban.service.TacheService;
+import fr.codingfactory.kanban.service.UtilisateurService;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Scénario de démonstration, exécuté automatiquement au démarrage de l'application.
+ */
+@Component
+public class DemoKanban implements CommandLineRunner {
+
+    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM");
+
+    private final TacheService tacheService;
+    private final UtilisateurService utilisateurService;
+
+    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService) {
+        this.tacheService = tacheService;
+        this.utilisateurService = utilisateurService;
+    }
+
+    @Override
+    public void run(String... args) {
+
+        // ---------- 1. Données créées au PREMIER lancement seulement ----------
+        if (utilisateurService.compter() == 0) {
+            System.out.println(">>> Premier lancement : création des données de démonstration");
+            creerDonnees();
+        } else {
+            System.out.println(">>> Données retrouvées dans la base : rien à créer");
+        }
+        System.out.println();
+
+        // ---------- 2. Le tableau, colonne par colonne ----------
+        List<Tache> taches = tacheService.lister();
+        for (Statut statut : Statut.values()) {
+            List<Tache> colonne = taches.stream()
+                    .filter(t -> t.getStatut() == statut)
+                    .sorted()
+                    .toList();
+            System.out.println("=== " + statut.getLibelle().toUpperCase() + " (" + colonne.size() + ") ===");
+            colonne.forEach(t -> System.out.println(ligne(t)));
+            System.out.println();
+        }
+
+        // ---------- 3. Les statistiques ----------
+        Statistiques stats = new Statistiques(taches);
+        System.out.println("=== STATISTIQUES ===");
+        System.out.println("Par statut         : " + stats.nombreParStatut());
+        System.out.println("Avancement         : " + String.format(Locale.FRANCE, "%.1f %%", stats.tauxAvancement()));
+        System.out.println("En retard          : " + titres(stats.enRetard()));
+        System.out.println("Charge             : " + charge(stats.chargeParUtilisateur()));
+        System.out.println("3 plus prioritaires: " + titres(stats.plusPrioritaires(3)));
+        System.out.println("Étiquettes         : " + stats.toutesLesEtiquettes());
+        System.out.println();
+
+        // ---------- 4. Les erreurs métier ----------
+        System.out.println("=== ERREURS ===");
+        try {
+            tacheService.trouver(999L);
+        } catch (TacheIntrouvableException e) {
+            System.out.println("Erreur : " + e.getMessage());
+        }
+
+        Tache terminee = taches.stream()
+                .filter(t -> t.getStatut() == Statut.TERMINEE)
+                .findFirst().orElseThrow();
+        try {
+            terminee.changerStatut(Statut.A_FAIRE);
+        } catch (TransitionInvalideException e) {
+            System.out.println("Erreur : " + e.getMessage());
+        }
+
+        Tache aFaire = taches.stream()
+                .filter(t -> t.getStatut() == Statut.A_FAIRE)
+                .findFirst().orElseThrow();
+        try {
+            aFaire.changerStatut(Statut.TERMINEE);
+        } catch (KanbanException e) {
+            System.out.println("Erreur : " + e.getMessage());
+        }
+    }
+
+    // ---------- Jeu de données ----------
+
+    private void creerDonnees() {
+        Utilisateur alice = utilisateurService.creer("Alice", "alice@kanban.fr");
+        Utilisateur bob = utilisateurService.creer("Bob", "bob@kanban.fr");
+        Utilisateur chloe = utilisateurService.creer("Chloé", "chloe@kanban.fr");
+
+        LocalDate auj = LocalDate.now();
+
+        // À FAIRE
+        creer("Écrire la page de connexion", Priorite.HAUTE, auj.plusDays(2), bob, Statut.A_FAIRE, "front");
+        creer("Corriger la fuite mémoire", Priorite.CRITIQUE, auj.plusDays(1), alice, Statut.A_FAIRE, "bug", "back");
+        creer("Mettre à jour la doc", Priorite.BASSE, auj.minusDays(3), null, Statut.A_FAIRE, "doc");
+        creer("Ajouter un thème sombre", Priorite.MOYENNE, null, null, Statut.A_FAIRE, "front");
+
+        // EN COURS
+        creer("Revue du module paiement", Priorite.CRITIQUE, auj.minusDays(1), chloe, Statut.EN_COURS, "back", "sécurité");
+        creer("Créer le repository", Priorite.HAUTE, auj.plusDays(4), alice, Statut.EN_COURS, "back");
+        creer("Configurer la CI", Priorite.MOYENNE, auj.plusDays(6), chloe, Statut.EN_COURS, "devops");
+
+        // EN REVUE
+        creer("Calculer les statistiques", Priorite.HAUTE, auj.minusDays(2), chloe, Statut.EN_REVUE, "back");
+        creer("Traduire l'interface", Priorite.BASSE, auj.plusDays(10), bob, Statut.EN_REVUE, "front", "i18n");
+
+        // TERMINÉE
+        creer("Initialiser le dépôt Git", Priorite.MOYENNE, auj.minusDays(5), alice, Statut.TERMINEE, "devops");
+        creer("Modéliser les tâches", Priorite.CRITIQUE, auj.minusDays(4), chloe, Statut.TERMINEE, "back");
+        creer("Rédiger le README", Priorite.BASSE, null, bob, Statut.TERMINEE, "doc");
+    }
+
+    /** Construit la tâche, l'amène au statut voulu par des transitions autorisées, puis l'enregistre. */
+    private void creer(String titre, Priorite priorite, LocalDate echeance, Utilisateur assigne,
+                       Statut statutFinal, String... etiquettes) {
+        Tache tache = new Tache(titre, null, priorite, echeance);
+        if (assigne != null) {
+            tache.assigner(assigne);
+        }
+        for (String etiquette : etiquettes) {
+            tache.ajouterEtiquette(etiquette);
+        }
+        if (statutFinal != Statut.A_FAIRE) {
+            tache.changerStatut(Statut.EN_COURS);
+            tache.changerStatut(statutFinal);
+        }
+        tacheService.enregistrer(tache);
+    }
+
+    // ---------- Affichage ----------
+
+    private static String ligne(Tache t) {
+        String echeance = t.getEcheance() == null ? "-----" : t.getEcheance().format(FORMAT_DATE);
+        String assigne = t.getAssigne() == null ? "(non assignée)" : t.getAssigne().getNom();
+        String retard = t.estEnRetard() ? "  [EN RETARD]" : "";
+        return String.format("#%-3d [%-8s] %-30s échéance %s  %s%s",
+                t.getId(), t.getPriorite(), t.getTitre(), echeance, assigne, retard);
+    }
+
+    private static String titres(List<Tache> taches) {
+        if (taches.isEmpty()) {
+            return "aucune";
+        }
+        return taches.stream()
+                .map(t -> "#" + t.getId() + " " + t.getTitre())
+                .collect(Collectors.joining(", "));
+    }
+
+    private static String charge(Map<Utilisateur, Long> charge) {
+        return charge.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey((a, b) -> a.getNom().compareTo(b.getNom())))
+                .map(e -> e.getKey().getNom() + "=" + e.getValue())
+                .collect(Collectors.joining(", ", "{", "}"));
+    }
+}

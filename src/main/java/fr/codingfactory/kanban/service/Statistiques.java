@@ -80,8 +80,8 @@ public class Statistiques {
     public String resumeParUtilisateur() {
         Map<Utilisateur, Long> charges = chargeParUtilisateur();
         return charges.entrySet().stream()
-                .sorted(Comparator.comparing(e -> e.getKey().nom()))
-                .map(e -> e.getKey().nom() + ": " + e.getValue())
+                .sorted(Comparator.comparing(e -> e.getKey().getNom()))
+                .map(e -> e.getKey().getNom() + ": " + e.getValue())
                 .collect(Collectors.joining(System.lineSeparator()));
     }
 

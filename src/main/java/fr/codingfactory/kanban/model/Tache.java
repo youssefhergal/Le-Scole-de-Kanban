@@ -2,6 +2,18 @@ package fr.codingfactory.kanban.model;
 
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
 import fr.codingfactory.kanban.repository.Identifiable;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -11,8 +23,10 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Tâche du tableau Kanban. Mutable : son statut, sa priorité et son assignation évoluent.
+ * Tâche du tableau Kanban, enregistrée en base.
+ * Mutable : son statut, sa priorité et son assignation évoluent.
  */
+@Entity
 public class Tache implements Identifiable<Long>, Comparable<Tache> {
 
     /** Priorité décroissante, puis échéance la plus proche (sans échéance en dernier), puis id. */
@@ -21,20 +35,41 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
                     .thenComparing(Tache::getEcheance, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(Tache::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
-    private final Long id;
-    private String titre;
-    private String description;
-    private Statut statut;
-    private Priorite priorite;
-    private LocalDate echeance;
-    private Utilisateur assigne;
-    private final Set<String> etiquettes = new LinkedHashSet<>();
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    public Tache(Long id, String titre, String description, Priorite priorite, LocalDate echeance) {
+    @Column(nullable = false, length = 100)
+    private String titre;
+
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Statut statut;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Priorite priorite;
+
+    private LocalDate echeance;
+
+    @ManyToOne
+    private Utilisateur assigne;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "tache_etiquettes", joinColumns = @JoinColumn(name = "tache_id"))
+    @Column(name = "etiquette")
+    private Set<String> etiquettes = new LinkedHashSet<>();
+
+    /** Utilisé par Hibernate pour recréer l'objet à partir d'une ligne de la base. */
+    protected Tache() {
+    }
+
+    public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
         if (titre == null || titre.isBlank()) {
             throw new IllegalArgumentException("Le titre d'une tâche est obligatoire");
         }
-        this.id = id;
         this.titre = titre;
         this.description = description;
         this.priorite = Objects.requireNonNull(priorite, "La priorité est obligatoire");
@@ -42,8 +77,8 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
         this.statut = Statut.A_FAIRE;
     }
 
-    public Tache(Long id, String titre, Priorite priorite) {
-        this(id, titre, null, priorite, null);
+    public Tache(String titre, Priorite priorite) {
+        this(titre, null, priorite, null);
     }
 
     // ---------- Méthodes métier ----------
@@ -59,7 +94,6 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
      */
     public void changerStatut(Statut nouveauStatut) {
         Objects.requireNonNull(nouveauStatut, "Le statut ne peut pas être null");
-        // TODO mardi : remplacer ces if par le pattern State
         if (statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE) {
             throw new TransitionInvalideException(statut, nouveauStatut);
         }
@@ -140,9 +174,10 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
         return id != null && id.equals(autre.id);
     }
 
+    /** Constant : l'id passe de null à une valeur lors du premier save. */
     @Override
     public int hashCode() {
-        return Objects.hashCode(id);
+        return getClass().hashCode();
     }
 
     @Override
