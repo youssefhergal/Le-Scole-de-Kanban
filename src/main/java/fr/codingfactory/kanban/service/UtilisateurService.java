@@ -1,5 +1,6 @@
 package fr.codingfactory.kanban.service;
 
+import fr.codingfactory.kanban.exception.KanbanException;
 import fr.codingfactory.kanban.model.Utilisateur;
 import fr.codingfactory.kanban.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
@@ -17,10 +18,19 @@ public class UtilisateurService {
     }
 
     public Utilisateur creer(String nom, String email) {
+        // Vérification par requête que l'email n'est pas déjà utilisé (exigence métier)
+        if (email != null && utilisateurs.existsByEmailIgnoreCase(email)) {
+            throw new KanbanException("Un utilisateur avec l'email " + email + " existe déjà");
+        }
         return utilisateurs.save(new Utilisateur(nom, email));
     }
 
     public long compter() {
         return utilisateurs.count();
+    }
+
+    /** Retourne la liste de tous les utilisateurs enregistrés. */
+    public java.util.List<Utilisateur> lister() {
+        return utilisateurs.findAll();
     }
 }
