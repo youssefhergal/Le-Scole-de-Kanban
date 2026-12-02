@@ -1,6 +1,5 @@
 package fr.codingfactory.kanban.model;
 
-import fr.codingfactory.kanban.repository.Identifiable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -11,7 +10,7 @@ import jakarta.persistence.Id;
  * Utilisateur de l'application, enregistré en base.
  */
 @Entity
-public class Utilisateur implements Identifiable<Long> {
+public class Utilisateur {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,7 +37,7 @@ public class Utilisateur implements Identifiable<Long> {
         this.email = email.toLowerCase();
     }
 
-    @Override
+
     public Long getId() {
         return id;
     }
