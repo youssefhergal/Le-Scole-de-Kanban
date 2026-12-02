@@ -37,6 +37,10 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
 ### Notes perso ###
 CONSIGNES_TP1.md
 *.pdf
+
+### Base H2 ###
+data/
