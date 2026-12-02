@@ -1,7 +1,6 @@
 package fr.codingfactory.kanban.model;
 
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
-import fr.codingfactory.kanban.repository.Identifiable;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -27,7 +26,7 @@ import java.util.Set;
  * Mutable : son statut, sa priorité et son assignation évoluent.
  */
 @Entity
-public class Tache implements Identifiable<Long>, Comparable<Tache> {
+public class Tache implements Comparable<Tache> {
 
     /** Priorité décroissante, puis échéance la plus proche (sans échéance en dernier), puis id. */
     private static final Comparator<Tache> ORDRE_NATUREL =
@@ -130,7 +129,6 @@ public class Tache implements Identifiable<Long>, Comparable<Tache> {
 
     // ---------- Getters ----------
 
-    @Override
     public Long getId() {
         return id;
     }

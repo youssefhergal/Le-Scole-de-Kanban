@@ -1,6 +1,5 @@
 package fr.codingfactory.kanban.model;
 
-import fr.codingfactory.kanban.repository.Identifiable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -10,7 +9,7 @@ import java.util.Objects;
 /**
  * Projet regroupant une liste ordonnée de tâches.
  */
-public class Projet implements Identifiable<Long> {
+public class Projet{
 
     private final Long id;
     private String nom;
@@ -51,7 +50,6 @@ public class Projet implements Identifiable<Long> {
         return Collections.unmodifiableList(taches);
     }
 
-    @Override
     public Long getId() {
         return id;
     }
