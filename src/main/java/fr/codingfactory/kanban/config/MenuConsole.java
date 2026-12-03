@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
+import static fr.codingfactory.kanban.config.Affichage.*;
+
 /**
  * Menu console (US-7). Il lit les saisies, appelle les services et affiche les résultats :
  * aucune règle métier ici.
@@ -59,7 +61,8 @@ public class MenuConsole {
         } catch (NoSuchElementException e) {
             System.out.println();
         }
-        System.out.println("Au revoir !");
+        System.out.println();
+        info(gras("Au revoir !"));
     }
 
     /** Une erreur est affichée proprement, puis le menu reprend. */
@@ -70,31 +73,32 @@ public class MenuConsole {
                 case "2" -> creer(saisie);
                 case "3" -> faireAvancer(saisie);
                 case "4" -> rechercher(saisie);
-                default -> System.out.println("Choix inconnu : " + choix);
+                default -> erreur("Choix inconnu : " + choix);
             }
         } catch (KanbanException | IllegalArgumentException e) {
-            System.out.println("Erreur : " + e.getMessage());
+            erreur(e.getMessage());
         } catch (DataIntegrityViolationException e) {
-            System.out.println("Erreur : donnée refusée par la base (texte trop long ?)");
+            erreur("donnée refusée par la base (texte trop long ?)");
         }
     }
 
     private static void afficherMenu() {
         System.out.println();
-        System.out.println("=== MENU KANBAN ===");
-        System.out.println("1. Lister les tâches");
-        System.out.println("2. Créer une tâche");
-        System.out.println("3. Faire avancer une tâche");
-        System.out.println("4. Rechercher des tâches");
-        System.out.println("0. Quitter");
+        cadre("MENU KANBAN");
+        option("1", "Afficher le tableau");
+        option("2", "Créer une tâche");
+        option("3", "Faire avancer une tâche");
+        option("4", "Rechercher des tâches");
+        option("0", "Quitter");
+        System.out.println();
+    }
+
+    private static void option(String numero, String libelle) {
+        info("  " + cyan(gras(numero)) + "  " + libelle);
     }
 
     private void lister() {
-        List<Tache> taches = tacheService.lister();
-        for (Statut statut : Statut.values()) {
-            System.out.println("--- " + statut.getLibelle() + " ---");
-            afficher(taches.stream().filter(t -> t.getStatut() == statut).sorted().toList());
-        }
+        tableauKanban(tacheService.lister());
     }
 
     private void creer(Scanner saisie) {
@@ -106,48 +110,44 @@ public class MenuConsole {
         }
         LocalDate echeance = lireDate(saisie, "Échéance AAAA-MM-JJ (facultative)");
         Tache tache = tacheService.creer(titre, description.isEmpty() ? null : description, priorite, echeance);
-        System.out.println("Tâche créée : " + DemoKanban.ligne(tache));
+        ok("Créée", resume(tache));
     }
 
     private void faireAvancer(Scanner saisie) {
         Long id = lireId(saisie, "Numéro de la tâche");
         if (id == null) {
-            System.out.println("Aucun numéro saisi");
+            erreur("Aucun numéro saisi");
             return;
         }
         Tache tache = tacheService.faireAvancer(id);
-        System.out.println("Tâche #" + id + " : " + tache.getStatut().getLibelle());
+        ok("Avancée", resume(tache));
     }
 
     private void rechercher(Scanner saisie) {
-        System.out.println("Laisser vide pour ignorer un critère.");
+        info(gris("Laisser vide pour ignorer un critère."));
         Statut statut = lireChoix(saisie, "Statut", Statut.values());
         Priorite priorite = lireChoix(saisie, "Priorité", Priorite.values());
-        utilisateurService.lister().forEach(u -> System.out.println("  " + u.getId() + ". " + u.getNom()));
+        utilisateurService.lister().forEach(u -> info("  " + cyan(String.valueOf(u.getId())) + "  " + u.getNom()));
         Long idAssigne = lireId(saisie, "Numéro de la personne assignée");
         String mot = lire(saisie, "Mot du titre");
         String etiquette = lire(saisie, "Étiquette");
-        afficher(rechercheTachesService.rechercher(statut, priorite, idAssigne, mot, etiquette));
-    }
-
-    private static void afficher(List<Tache> taches) {
-        if (taches.isEmpty()) {
-            System.out.println("  aucune tâche");
-        }
-        taches.forEach(t -> System.out.println(DemoKanban.ligne(t)));
+        List<Tache> trouvees = rechercheTachesService.rechercher(statut, priorite, idAssigne, mot, etiquette);
+        System.out.println();
+        sousTitre(trouvees.size() + " tâche(s) trouvée(s)");
+        tableau(trouvees, true);
     }
 
     // ---------- Saisie ----------
 
     private static String lire(Scanner saisie, String question) {
-        System.out.print(question + " : ");
+        System.out.print("  " + cyan("» ") + question + " : ");
         return saisie.nextLine().strip();
     }
 
     /** @return la valeur choisie par son numéro, ou null si la saisie est vide */
     private static <E extends Enum<E>> E lireChoix(Scanner saisie, String question, E[] valeurs) {
         for (int i = 0; i < valeurs.length; i++) {
-            System.out.println("  " + (i + 1) + ". " + valeurs[i]);
+            info("  " + cyan(String.valueOf(i + 1)) + "  " + valeurs[i]);
         }
         Long numero = lireId(saisie, question);
         if (numero == null) {

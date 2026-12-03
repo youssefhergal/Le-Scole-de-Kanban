@@ -60,7 +60,7 @@ Après le scénario de démonstration, un menu s'affiche dans la console :
 
 | Choix | Action |
 |---|---|
-| 1 | Lister les tâches, colonne par colonne |
+| 1 | Afficher le tableau, colonne par colonne |
 | 2 | Créer une tâche (priorité MOYENNE si non précisée) |
 | 3 | Faire avancer une tâche |
 | 4 | Rechercher (critères facultatifs et combinables) |
@@ -73,6 +73,9 @@ Après le scénario de démonstration, un menu s'affiche dans la console :
   ```bash
   mvn spring-boot:run -Dspring-boot.run.arguments=--spring.jpa.show-sql=true
   ```
+- L'affichage (tableaux encadrés, sections, couleurs) est centralisé dans `Affichage` (package `config`),
+  utilisé par la démo et par le menu. Les couleurs ne s'activent que dans un vrai terminal ;
+  `-Dkanban.couleurs=false` (ou la variable d'environnement `NO_COLOR`) les coupe, `-Dkanban.couleurs=true` les force.
 
 ## Console H2
 
