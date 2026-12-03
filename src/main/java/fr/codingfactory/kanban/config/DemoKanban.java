@@ -14,6 +14,10 @@ import fr.codingfactory.kanban.service.Statistiques;
 import fr.codingfactory.kanban.service.TacheService;
 import fr.codingfactory.kanban.service.UtilisateurService;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -82,6 +86,7 @@ public class DemoKanban implements CommandLineRunner {
 
         demoUs4();
         demoUs10();
+        demoUs11();
 
         // ---------- 4. Les erreurs métier ----------
         System.out.println("=== ERREURS ===");
@@ -236,5 +241,34 @@ public class DemoKanban implements CommandLineRunner {
                     }
                 });
         System.out.println();
+    }
+
+    // ---------- US-11 : tri et pagination ----------
+
+    private void demoUs11() {
+        System.out.println("=== TRI ET PAGINATION (US-11) ===");
+
+        // 1. tri par la base
+        afficher("Toutes, triées par échéance",
+                tacheService.lister(Sort.by("echeance")));
+
+        // 2. une page de toutes les tâches
+        afficherPage("Toutes, 5 par page, par titre",
+                tacheService.listerParPage(PageRequest.of(0, 5, Sort.by("titre"))));
+
+        // 3. la recherche paginée, en parcourant toutes les pages
+        Pageable demande = PageRequest.of(0, 2, Sort.by("echeance"));
+        Page<Tache> page;
+        do {
+            page = rechercheTachesService.rechercherParPage(null, null, null, null, "back", demande);
+            afficherPage("Étiquette back, 2 par page", page);
+            demande = page.nextPageable();
+        } while (page.hasNext());
+        System.out.println();
+    }
+
+    private static void afficherPage(String critere, Page<Tache> page) {
+        System.out.println(critere + " : page " + (page.getNumber() + 1) + "/" + page.getTotalPages()
+                + " (" + page.getTotalElements() + " tâches au total) -> " + titres(page.getContent()));
     }
 }
