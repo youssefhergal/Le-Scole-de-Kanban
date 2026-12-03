@@ -16,6 +16,13 @@ public class TransitionInvalideException extends KanbanException {
         this.arrivee = arrivee;
     }
 
+    /** Pour une tâche déjà terminée qu'on essaie de faire avancer : il n'y a pas de statut d'arrivée. */
+    public TransitionInvalideException(String message) {
+        super(message);
+        this.depart = Statut.TERMINEE;
+        this.arrivee = null;
+    }
+
     public Statut getDepart() {
         return depart;
     }

@@ -1,6 +1,7 @@
 package fr.codingfactory.kanban.service;
 
 import fr.codingfactory.kanban.exception.KanbanException;
+import fr.codingfactory.kanban.exception.UtilisateurIntrouvableException;
 import fr.codingfactory.kanban.model.Utilisateur;
 import fr.codingfactory.kanban.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,12 @@ public class UtilisateurService {
             throw new KanbanException("Un utilisateur avec l'email " + email + " existe déjà");
         }
         return utilisateurs.save(new Utilisateur(nom, email));
+    }
+
+    /** @throws UtilisateurIntrouvableException si aucun utilisateur n'a cet identifiant */
+    public Utilisateur trouver(Long id) {
+        return utilisateurs.findById(id)
+                .orElseThrow(() -> new UtilisateurIntrouvableException(id));
     }
 
     public long compter() {
