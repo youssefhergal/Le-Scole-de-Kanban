@@ -16,29 +16,29 @@ import java.util.List;
 
 public interface TacheRepository extends JpaRepository<Tache, Long> {
 
-    // ---------- Bonus N+1 : la personne et les étiquettes chargées avec les tâches, en une requête ----------
+    // ---------- Bonus N+1 : la personne, le projet et les étiquettes chargés avec les tâches, en une requête ----------
 
     @Override
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findAll();
 
     /** Utilisé par US-11 pour trier toutes les tâches. */
     @Override
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findAll(Sort sort);
 
     // ---------- US-4 : recherches simples ----------
 
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findByStatut(Statut statut);
 
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findByPriorite(Priorite priorite);
 
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findByAssigneId(Long idAssigne);
 
-    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
     List<Tache> findByTitreContainingIgnoreCase(String mot);
 
     // ---------- US-4 : recherche multicritère ----------
@@ -58,6 +58,10 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
                            @Param("idAssigne") Long idAssigne,
                            @Param("mot") String mot,
                            @Param("etiquette") String etiquette);
+
+    // US-5 : les tâches d'un projet
+    @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
+    List<Tache> findByProjetIdOrderById(Long projetId);
 
     // US-10 : nombre de tâches d'une personne dans un statut donné
     long countByAssigneIdAndStatut(Long idAssigne, Statut statut);
