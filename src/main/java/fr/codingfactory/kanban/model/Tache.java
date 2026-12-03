@@ -1,6 +1,7 @@
 package fr.codingfactory.kanban.model;
 
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -13,11 +14,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -61,6 +65,14 @@ public class Tache implements Comparable<Tache> {
     @Column(name = "etiquette")
     private Set<String> etiquettes = new LinkedHashSet<>();
 
+    /**
+     * US-8 : historique des changements de statut, alimenté par changerStatut.
+     * Enregistré et supprimé avec la tâche (cascade) ; orphanRemoval convient car
+     * une ligne d'historique n'appartient jamais à une autre tâche.
+     */
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ChangementStatut> historique = new ArrayList<>();
+
     /** Utilisé par Hibernate pour recréer l'objet à partir d'une ligne de la base. */
     protected Tache() {
     }
@@ -90,12 +102,16 @@ public class Tache implements Comparable<Tache> {
      */
     public void changerStatut(Statut nouveauStatut) {
         Objects.requireNonNull(nouveauStatut, "Le statut ne peut pas être null");
+        if (nouveauStatut == statut) {
+            return; // rien ne change : rien à historiser
+        }
         if (statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE) {
             throw new TransitionInvalideException(statut, nouveauStatut);
         }
         if (statut == Statut.A_FAIRE && nouveauStatut == Statut.TERMINEE) {
             throw new TransitionInvalideException(statut, nouveauStatut);
         }
+        historique.add(new ChangementStatut(this, statut, nouveauStatut)); // US-8
         this.statut = nouveauStatut;
     }
 

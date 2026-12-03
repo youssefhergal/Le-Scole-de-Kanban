@@ -4,6 +4,7 @@ import fr.codingfactory.kanban.exception.KanbanException;
 import fr.codingfactory.kanban.exception.LimiteEnCoursException;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
+import fr.codingfactory.kanban.model.ChangementStatut;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 import fr.codingfactory.kanban.service.StatistiquesService;
 import fr.codingfactory.kanban.service.RechercheTachesService;
 import fr.codingfactory.kanban.service.LimiteEnCoursService;
+import fr.codingfactory.kanban.service.HistoriqueService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -38,21 +40,24 @@ import java.util.stream.Collectors;
 public class DemoKanban implements CommandLineRunner {
 
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter FORMAT_DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final TacheService tacheService;
     private final UtilisateurService utilisateurService;
     private final StatistiquesService statistiquesService;
     private final RechercheTachesService rechercheTachesService;
     private final LimiteEnCoursService limiteEnCoursService;
+    private final HistoriqueService historiqueService;
 
     public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService,
                       RechercheTachesService rechercheTachesService, LimiteEnCoursService limiteEnCoursService,
-                      StatistiquesService statistiquesService) {
+                      StatistiquesService statistiquesService, HistoriqueService historiqueService) {
         this.tacheService = tacheService;
         this.utilisateurService = utilisateurService;
         this.rechercheTachesService = rechercheTachesService;
         this.limiteEnCoursService = limiteEnCoursService;
         this.statistiquesService = statistiquesService;
+        this.historiqueService = historiqueService;
     }
 
     @Override
@@ -122,6 +127,7 @@ public class DemoKanban implements CommandLineRunner {
             System.out.println("Erreur : " + e.getMessage());
         }
         demoUs9();
+        demoUs8();
     }
 
     // ---------- US-9 : statistiques calculées par la base ----------
@@ -139,6 +145,37 @@ public class DemoKanban implements CommandLineRunner {
                 System.out.println("  #" + t.id() + " " + t.titre()
                         + " (échéance " + t.echeance().format(FORMAT_DATE) + ", "
                         + (t.nomAssigne() == null ? "non assignée" : t.nomAssigne()) + ")"));
+    }
+
+    // ---------- US-8 : historique des changements de statut ----------
+
+    /**
+     * Affiche l'historique d'une tâche de chaque colonne : les changements ont été enregistrés
+     * automatiquement par Tache.changerStatut lors de la création du jeu de données.
+     */
+    private void demoUs8() {
+        System.out.println();
+        System.out.println("=== US-8 : HISTORIQUE DES CHANGEMENTS DE STATUT ===");
+        List<Tache> taches = tacheService.lister();
+        for (Statut statut : Statut.values()) {
+            taches.stream()
+                    .filter(t -> t.getStatut() == statut)
+                    .min(Comparator.comparing(Tache::getId))
+                    .ifPresent(t -> {
+                        System.out.println("#" + t.getId() + " " + t.getTitre() + " (" + t.getStatut() + ") :");
+                        List<ChangementStatut> historique = historiqueService.historique(t.getId());
+                        if (historique.isEmpty()) {
+                            System.out.println("   (aucun changement de statut)");
+                        }
+                        historique.forEach(c -> System.out.println("   [" + c.getDateChangement().format(FORMAT_DATE_HEURE)
+                                + "] " + c.getAncienStatut() + " -> " + c.getNouveauStatut()));
+                    });
+        }
+        try {
+            historiqueService.historique(999L);
+        } catch (TacheIntrouvableException e) {
+            System.out.println("Erreur : " + e.getMessage());
+        }
     }
 
     // ---------- Jeu de données ----------
