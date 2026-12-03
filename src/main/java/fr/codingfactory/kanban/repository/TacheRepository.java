@@ -8,10 +8,15 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.EntityGraph.EntityGraphType;
 import java.util.List;
 
 public interface TacheRepository extends JpaRepository<Tache, Long> {
+    /** Bonus N+1 : charge la personne et les étiquettes avec les tâches, en une seule requête. */
+    @Override
+    @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+    List<Tache> findAll();
 
     List<Tache> findByStatut(Statut statut);
 
