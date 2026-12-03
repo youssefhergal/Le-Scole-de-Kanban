@@ -4,7 +4,9 @@ import fr.codingfactory.kanban.exception.KanbanException;
 import fr.codingfactory.kanban.exception.LimiteEnCoursException;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
+import fr.codingfactory.kanban.model.ChangementStatut;
 import fr.codingfactory.kanban.model.Priorite;
+import fr.codingfactory.kanban.model.Projet;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.model.Utilisateur;
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Component;
 import fr.codingfactory.kanban.service.StatistiquesService;
 import fr.codingfactory.kanban.service.RechercheTachesService;
 import fr.codingfactory.kanban.service.LimiteEnCoursService;
+import fr.codingfactory.kanban.service.HistoriqueService;
+import fr.codingfactory.kanban.service.ProjetService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -38,21 +42,27 @@ import java.util.stream.Collectors;
 public class DemoKanban implements CommandLineRunner {
 
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter FORMAT_DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final TacheService tacheService;
     private final UtilisateurService utilisateurService;
     private final StatistiquesService statistiquesService;
     private final RechercheTachesService rechercheTachesService;
     private final LimiteEnCoursService limiteEnCoursService;
+    private final HistoriqueService historiqueService;
+    private final ProjetService projetService;
 
     public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService,
                       RechercheTachesService rechercheTachesService, LimiteEnCoursService limiteEnCoursService,
-                      StatistiquesService statistiquesService) {
+                      StatistiquesService statistiquesService, HistoriqueService historiqueService,
+                      ProjetService projetService) {
         this.tacheService = tacheService;
         this.utilisateurService = utilisateurService;
         this.rechercheTachesService = rechercheTachesService;
         this.limiteEnCoursService = limiteEnCoursService;
         this.statistiquesService = statistiquesService;
+        this.historiqueService = historiqueService;
+        this.projetService = projetService;
     }
 
     @Override
@@ -78,6 +88,9 @@ public class DemoKanban implements CommandLineRunner {
             colonne.forEach(t -> System.out.println(ligne(t)));
             System.out.println();
         }
+
+        demoUs2();
+        demoUs5();
 
         // ---------- 3. Les statistiques ----------
         Statistiques stats = new Statistiques(taches);
@@ -120,6 +133,7 @@ public class DemoKanban implements CommandLineRunner {
             System.out.println("Erreur : " + e.getMessage());
         }
         demoUs9();
+        demoUs8();
     }
 
     // ---------- US-9 : statistiques calculées par la base ----------
@@ -139,6 +153,37 @@ public class DemoKanban implements CommandLineRunner {
                         + (t.nomAssigne() == null ? "non assignée" : t.nomAssigne()) + ")"));
     }
 
+    // ---------- US-8 : historique des changements de statut ----------
+
+    /**
+     * Affiche l'historique d'une tâche de chaque colonne : les changements ont été enregistrés
+     * automatiquement par Tache.changerStatut lors de la création du jeu de données.
+     */
+    private void demoUs8() {
+        System.out.println();
+        System.out.println("=== US-8 : HISTORIQUE DES CHANGEMENTS DE STATUT ===");
+        List<Tache> taches = tacheService.lister();
+        for (Statut statut : Statut.values()) {
+            taches.stream()
+                    .filter(t -> t.getStatut() == statut)
+                    .min(Comparator.comparing(Tache::getId))
+                    .ifPresent(t -> {
+                        System.out.println("#" + t.getId() + " " + t.getTitre() + " (" + t.getStatut() + ") :");
+                        List<ChangementStatut> historique = historiqueService.historique(t.getId());
+                        if (historique.isEmpty()) {
+                            System.out.println("   (aucun changement de statut)");
+                        }
+                        historique.forEach(c -> System.out.println("   [" + c.getDateChangement().format(FORMAT_DATE_HEURE)
+                                + "] " + c.getAncienStatut() + " -> " + c.getNouveauStatut()));
+                    });
+        }
+        try {
+            historiqueService.historique(999L);
+        } catch (TacheIntrouvableException e) {
+            System.out.println("Erreur : " + e.getMessage());
+        }
+    }
+
     // ---------- Jeu de données ----------
 
     private void creerDonnees() {
@@ -148,30 +193,33 @@ public class DemoKanban implements CommandLineRunner {
 
         LocalDate auj = LocalDate.now();
 
+        Projet site = projetService.creer("Site web");
+        Projet outil = projetService.creer("Outil interne");
+
         // À FAIRE
-        creer("Écrire la page de connexion", Priorite.HAUTE, auj.plusDays(2), bob, Statut.A_FAIRE, "front");
-        creer("Corriger la fuite mémoire", Priorite.CRITIQUE, auj.plusDays(1), alice, Statut.A_FAIRE, "bug", "back");
+        ranger(site, creer("Écrire la page de connexion", Priorite.HAUTE, auj.plusDays(2), bob, Statut.A_FAIRE, "front"));
+        ranger(outil, creer("Corriger la fuite mémoire", Priorite.CRITIQUE, auj.plusDays(1), alice, Statut.A_FAIRE, "bug", "back"));
         creer("Mettre à jour la doc", Priorite.BASSE, auj.minusDays(3), null, Statut.A_FAIRE, "doc");
-        creer("Ajouter un thème sombre", Priorite.MOYENNE, null, null, Statut.A_FAIRE, "front");
+        ranger(site, creer("Ajouter un thème sombre", Priorite.MOYENNE, null, null, Statut.A_FAIRE, "front"));
 
         // EN COURS
         creer("Revue du module paiement", Priorite.CRITIQUE, auj.minusDays(1), chloe, Statut.EN_COURS, "back", "sécurité");
-        creer("Créer le repository", Priorite.HAUTE, auj.plusDays(4), alice, Statut.EN_COURS, "back");
-        creer("Configurer la CI", Priorite.MOYENNE, auj.plusDays(6), chloe, Statut.EN_COURS, "devops");
+        ranger(outil, creer("Créer le repository", Priorite.HAUTE, auj.plusDays(4), alice, Statut.EN_COURS, "back"));
+        ranger(outil, creer("Configurer la CI", Priorite.MOYENNE, auj.plusDays(6), chloe, Statut.EN_COURS, "devops"));
 
         // EN REVUE
         creer("Calculer les statistiques", Priorite.HAUTE, auj.minusDays(2), chloe, Statut.EN_REVUE, "back");
-        creer("Traduire l'interface", Priorite.BASSE, auj.plusDays(10), bob, Statut.EN_REVUE, "front", "i18n");
+        ranger(site, creer("Traduire l'interface", Priorite.BASSE, auj.plusDays(10), bob, Statut.EN_REVUE, "front", "i18n"));
 
         // TERMINÉE
         creer("Initialiser le dépôt Git", Priorite.MOYENNE, auj.minusDays(5), alice, Statut.TERMINEE, "devops");
-        creer("Modéliser les tâches", Priorite.CRITIQUE, auj.minusDays(4), chloe, Statut.TERMINEE, "back");
+        ranger(outil, creer("Modéliser les tâches", Priorite.CRITIQUE, auj.minusDays(4), chloe, Statut.TERMINEE, "back"));
         creer("Rédiger le README", Priorite.BASSE, null, bob, Statut.TERMINEE, "doc");
     }
 
     /** Construit la tâche, l'amène au statut voulu par des transitions autorisées, puis l'enregistre. */
-    private void creer(String titre, Priorite priorite, LocalDate echeance, Utilisateur assigne,
-                       Statut statutFinal, String... etiquettes) {
+    private Tache creer(String titre, Priorite priorite, LocalDate echeance, Utilisateur assigne,
+                        Statut statutFinal, String... etiquettes) {
         Tache tache = new Tache(titre, null, priorite, echeance);
         if (assigne != null) {
             tache.assigner(assigne);
@@ -183,12 +231,16 @@ public class DemoKanban implements CommandLineRunner {
             tache.changerStatut(Statut.EN_COURS);
             tache.changerStatut(statutFinal);
         }
-        tacheService.enregistrer(tache);
+        return tacheService.enregistrer(tache);
+    }
+
+    private void ranger(Projet projet, Tache tache) {
+        projetService.ajouterTache(projet.getId(), tache.getId());
     }
 
     // ---------- Affichage ----------
 
-    private static String ligne(Tache t) {
+    static String ligne(Tache t) {
         String echeance = t.getEcheance() == null ? "-----" : t.getEcheance().format(FORMAT_DATE);
         String assigne = t.getAssigne() == null ? "(non assignée)" : t.getAssigne().getNom();
         String retard = t.estEnRetard() ? "  [EN RETARD]" : "";
@@ -210,6 +262,86 @@ public class DemoKanban implements CommandLineRunner {
                 .sorted(Map.Entry.comparingByKey((a, b) -> a.getNom().compareTo(b.getNom())))
                 .map(e -> e.getKey().getNom() + "=" + e.getValue())
                 .collect(Collectors.joining(", ", "{", "}"));
+    }
+
+    // ---------- US-2 : gérer les tâches ----------
+
+    /**
+     * Crée une tâche, la modifie, l'assigne, la fait avancer puis la supprime, en passant par TacheService.
+     * Après chaque opération, la tâche est relue en base pour montrer que la modification est enregistrée.
+     * Termine par les refus métier : tâche ou utilisateur inconnu, transitions interdites.
+     */
+    private void demoUs2() {
+        System.out.println("=== US-2 : GÉRER LES TÂCHES ===");
+        Utilisateur personne = utilisateurService.lister().stream()
+                .min(Comparator.comparing(Utilisateur::getId))
+                .orElseThrow();
+
+        Long id = tacheService.creer("Préparer la démo", "Brouillon", Priorite.BASSE, null).getId();
+        afficherDepuisLaBase("Créée", id);
+
+        tacheService.modifier(id, "Préparer la Sprint Review", "Scénario de 8 minutes",
+                Priorite.HAUTE, LocalDate.now().plusDays(3));
+        tacheService.ajouterEtiquette(id, "demo");
+        afficherDepuisLaBase("Modifiée", id);
+
+        tacheService.assigner(id, personne.getId());
+        afficherDepuisLaBase("Assignée", id);
+        essayer("Utilisateur inconnu", () -> tacheService.assigner(id, 999L));
+        essayer("A_FAIRE -> TERMINEE", () -> tacheService.changerStatut(id, Statut.TERMINEE));
+
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        essayer("Avancer une tâche terminée", () -> tacheService.faireAvancer(id));
+        essayer("TERMINEE -> A_FAIRE", () -> tacheService.changerStatut(id, Statut.A_FAIRE));
+
+        tacheService.supprimer(id);
+        essayer("Relire la tâche supprimée", () -> tacheService.trouver(id));
+        System.out.println();
+    }
+
+    private void afficherDepuisLaBase(String operation, Long id) {
+        Tache tache = tacheService.trouver(id);
+        System.out.printf("%-10s : %s  %s  (%s)%n", operation, ligne(tache), tache.getEtiquettes(), tache.getStatut());
+    }
+
+    /** Exécute une opération qui doit être refusée, et affiche le message de l'exception métier. */
+    private static void essayer(String cas, Runnable operation) {
+        try {
+            operation.run();
+            System.out.printf("%-32s : aucune erreur (inattendu)%n", cas);
+        } catch (KanbanException e) {
+            System.out.printf("%-32s : %s%n", cas, e.getMessage());
+        }
+    }
+
+    // ---------- US-5 : organiser les tâches en projets ----------
+
+    /**
+     * Liste les tâches de chaque projet, puis crée un projet temporaire avec deux tâches
+     * et le supprime pour montrer que ses tâches disparaissent avec lui.
+     */
+    private void demoUs5() {
+        System.out.println("=== US-5 : PROJETS ===");
+        projetService.lister().forEach(p ->
+                afficher(p.getNom(), projetService.listerTaches(p.getId())));
+
+        Long idProjet = projetService.creer("Projet temporaire").getId();
+        Long idPremiere = tacheService.creer("Tâche temporaire 1", null, Priorite.BASSE, null).getId();
+        Long idSeconde = tacheService.creer("Tâche temporaire 2", null, Priorite.BASSE, null).getId();
+        projetService.ajouterTache(idProjet, idPremiere);
+        projetService.ajouterTache(idProjet, idSeconde);
+        afficher("Avant suppression", projetService.listerTaches(idProjet));
+
+        projetService.supprimer(idProjet);
+        essayer("Relire le projet supprimé", () -> projetService.trouver(idProjet));
+        essayer("Relire une tâche du projet", () -> tacheService.trouver(idPremiere));
+        essayer("Projet inconnu", () -> projetService.listerTaches(999L));
+        System.out.println();
     }
 
     // ---------- US-4 : recherches des taches ----------

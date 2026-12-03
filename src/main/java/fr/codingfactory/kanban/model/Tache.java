@@ -1,6 +1,7 @@
 package fr.codingfactory.kanban.model;
 
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -13,11 +14,15 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -56,24 +61,53 @@ public class Tache implements Comparable<Tache> {
     @ManyToOne
     private Utilisateur assigne;
 
+    /** US-5 : projet de la tâche (facultatif) ; côté propriétaire de la relation. */
+    @ManyToOne
+    private Projet projet;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "tache_etiquettes", joinColumns = @JoinColumn(name = "tache_id"))
     @Column(name = "etiquette")
     private Set<String> etiquettes = new LinkedHashSet<>();
+
+    /**
+     * US-8 : historique des changements de statut, alimenté par changerStatut.
+     * Enregistré et supprimé avec la tâche (cascade) ; orphanRemoval convient car
+     * une ligne d'historique n'appartient jamais à une autre tâche.
+     */
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ChangementStatut> historique = new ArrayList<>();
+
+    // US-6 : commentaires de la tâche, chargés avec la tâche pour un listage direct
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderBy("date ASC")
+    private List<Commentaire> commentaires = new ArrayList<>();
 
     /** Utilisé par Hibernate pour recréer l'objet à partir d'une ligne de la base. */
     protected Tache() {
     }
 
     public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
-        if (titre == null || titre.isBlank()) {
-            throw new IllegalArgumentException("Le titre d'une tâche est obligatoire");
-        }
-        this.titre = titre;
+        this.titre = validerTitre(titre);
         this.description = description;
         this.priorite = Objects.requireNonNull(priorite, "La priorité est obligatoire");
         this.echeance = echeance;
         this.statut = Statut.A_FAIRE;
+    }
+
+    // ---------- US-6 : commentaires ----------
+
+    /**
+     * Ajoute un commentaire à cette tâche.
+     */
+    public Commentaire commenter(Utilisateur auteur, String texte) {
+        Objects.requireNonNull(auteur, "L'auteur du commentaire est obligatoire");
+        if (texte == null || texte.isBlank()) {
+            throw new IllegalArgumentException("Le texte du commentaire ne peut pas être vide");
+        }
+        Commentaire c = new Commentaire(this, auteur, null, texte.strip());
+        commentaires.add(c);
+        return c;
     }
 
     public Tache(String titre, Priorite priorite) {
@@ -86,6 +120,11 @@ public class Tache implements Comparable<Tache> {
         this.assigne = utilisateur;
     }
 
+    /** US-5 : appelé uniquement par Projet.ajouterTache, qui met à jour les deux côtés de la relation. */
+    void rattacher(Projet projet) {
+        this.projet = projet;
+    }
+
     /**
      * Change le statut de la tâche.
      *
@@ -93,13 +132,33 @@ public class Tache implements Comparable<Tache> {
      */
     public void changerStatut(Statut nouveauStatut) {
         Objects.requireNonNull(nouveauStatut, "Le statut ne peut pas être null");
+        if (nouveauStatut == statut) {
+            return; // rien ne change : rien à historiser
+        }
         if (statut == Statut.TERMINEE && nouveauStatut == Statut.A_FAIRE) {
             throw new TransitionInvalideException(statut, nouveauStatut);
         }
         if (statut == Statut.A_FAIRE && nouveauStatut == Statut.TERMINEE) {
             throw new TransitionInvalideException(statut, nouveauStatut);
         }
+        historique.add(new ChangementStatut(this, statut, nouveauStatut)); // US-8
         this.statut = nouveauStatut;
+    }
+
+    /**
+     * Fait passer la tâche dans la colonne suivante (A_FAIRE -> EN_COURS -> EN_REVUE -> TERMINEE).
+     *
+     * @throws TransitionInvalideException si la tâche est déjà terminée
+     */
+    public void faireAvancer() {
+        if (statut.estDernier()) {
+            throw new TransitionInvalideException("La tâche #" + id + " est déjà terminée : elle ne peut plus avancer");
+        }
+        changerStatut(statut.suivant());
+    }
+
+    public void renommer(String nouveauTitre) {
+        this.titre = validerTitre(nouveauTitre);
     }
 
     public void ajouterEtiquette(String etiquette) {
@@ -125,6 +184,13 @@ public class Tache implements Comparable<Tache> {
 
     public void setEcheance(LocalDate echeance) {
         this.echeance = echeance;
+    }
+
+    private static String validerTitre(String titre) {
+        if (titre == null || titre.isBlank()) {
+            throw new IllegalArgumentException("Le titre d'une tâche est obligatoire");
+        }
+        return titre.strip();
     }
 
     // ---------- Getters ----------
@@ -157,9 +223,18 @@ public class Tache implements Comparable<Tache> {
         return assigne;
     }
 
+    public Projet getProjet() {
+        return projet;
+    }
+
     /** Vue non modifiable des étiquettes. */
     public Set<String> getEtiquettes() {
         return Collections.unmodifiableSet(etiquettes);
+    }
+
+    /** Vue non modifiable des commentaires, en ordre chronologique (plus anciens d'abord). */
+    public List<Commentaire> getCommentaires() {
+        return Collections.unmodifiableList(commentaires);
     }
 
     // ---------- equals / hashCode / compareTo / toString ----------

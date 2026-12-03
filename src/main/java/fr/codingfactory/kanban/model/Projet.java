@@ -1,5 +1,12 @@
 package fr.codingfactory.kanban.model;
 
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,45 +14,54 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Projet regroupant une liste ordonnée de tâches.
+ * Projet regroupant des tâches (US-5), enregistré en base.
  */
-public class Projet{
+@Entity
+public class Projet {
 
-    private final Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
     private String nom;
-    private final List<Tache> taches = new ArrayList<>();
 
-    public Projet(Long id, String nom) {
+    /**
+     * Côté inverse de la relation : la clé étrangère projet_id est portée par Tache.
+     * La cascade supprime les tâches avec leur projet.
+     */
+    @OneToMany(mappedBy = "projet", cascade = CascadeType.ALL)
+    private List<Tache> taches = new ArrayList<>();
+
+    /** Utilisé par Hibernate pour recréer l'objet à partir d'une ligne de la base. */
+    protected Projet() {
+    }
+
+    public Projet(String nom) {
         if (nom == null || nom.isBlank()) {
             throw new IllegalArgumentException("Le nom du projet est obligatoire");
         }
-        this.id = id;
-        this.nom = nom;
+        this.nom = nom.strip();
     }
 
     /**
-     * Ajoute une tâche à la fin du projet.
-     *
-     * @return false si la tâche était déjà dans le projet
+     * Range la tâche dans ce projet, en la retirant de son ancien projet s'il y en a un.
+     * Les deux côtés de la relation sont mis à jour.
      */
-    public boolean ajouterTache(Tache tache) {
+    public void ajouterTache(Tache tache) {
         Objects.requireNonNull(tache, "La tâche ne peut pas être null");
-        if (taches.contains(tache)) {
-            return false;
+        Projet ancien = tache.getProjet();
+        if (this.equals(ancien)) {
+            return;
         }
-        return taches.add(tache);
+        if (ancien != null) {
+            ancien.taches.remove(tache);
+        }
+        taches.add(tache);
+        tache.rattacher(this);
     }
 
-    /**
-     * Retire la tâche ayant cet identifiant.
-     *
-     * @return true si une tâche a été retirée
-     */
-    public boolean retirerTache(Long id) {
-        return taches.removeIf(t -> Objects.equals(t.getId(), id));
-    }
-
-    /** Vue non modifiable de la liste interne. */
+    /** Vue non modifiable des tâches du projet. */
     public List<Tache> getTaches() {
         return Collections.unmodifiableList(taches);
     }
@@ -58,20 +74,23 @@ public class Projet{
         return nom;
     }
 
+    /** Deux projets sont égaux s'ils ont le même identifiant (non null). */
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Projet autre)) return false;
-        return id != null && id.equals(autre.id);
+        return id != null && id.equals(autre.getId());
     }
 
+    /** Constant : l'id passe de null à une valeur lors du premier save. */
     @Override
     public int hashCode() {
-        return Objects.hashCode(id);
+        return Projet.class.hashCode();
     }
 
+    /** Sans les tâches : leur chargement est paresseux. */
     @Override
     public String toString() {
-        return "Projet #" + id + " " + nom + " (" + taches.size() + " tâches)";
+        return "Projet #" + id + " " + nom;
     }
 }
