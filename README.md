@@ -51,14 +51,16 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 
 - Une tâche est assignée à **0 ou 1** utilisateur (`@ManyToOne`).
 - Les étiquettes d'une tâche sont stockées dans une table à part (`@ElementCollection`).
+- `COMMENTAIRE` (US-6) : `id`, `texte`, `date`, `auteur_id` (FK → `UTILISATEUR`), `tache_id` (FK → `TACHE`).
+- `CHANGEMENT_STATUT` (US-8) : `id`, `ancien_statut`, `nouveau_statut`, `date_changement`, `tache_id` (FK → `TACHE`).
 
 ## Organisation du code
 
 | Package | Rôle |
 |---|---|
-| `model` | Entités JPA et règles métier (`Tache`, `Utilisateur`, `Statut`, `Priorite`) ; records de projection pour les statistiques (`ChargeUtilisateur`, `TacheEnRetard`) |
-| `repository` | Interfaces Spring Data (`TacheRepository`, `UtilisateurRepository`, `StatistiquesRepository`) |
-| `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `UtilisateurService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
+| `model` | Entités JPA et règles métier (`Tache`, `Utilisateur`, `Commentaire`, `ChangementStatut`, `Statut`, `Priorite`) ; records de projection pour les statistiques (`ChargeUtilisateur`, `TacheEnRetard`) |
+| `repository` | Interfaces Spring Data (`TacheRepository`, `UtilisateurRepository`, `ChangementStatutRepository`, `StatistiquesRepository`) |
+| `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `UtilisateurService`, `RechercheTachesService`, `LimiteEnCoursService`, `HistoriqueService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
 | `config` | Scénario de démonstration (`DemoKanban`) |
 
@@ -67,14 +69,16 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US | Description | Statut |
 |---|---|---|
 | US-1 | Données conservées à l'arrêt du programme | ✅ |
-| US-2 | Gérer les tâches | ⬜ |
+| US-2 | Gérer les tâches | ✅ |
 | US-3 | Gérer les utilisateurs | ✅ |
 | US-4 | Rechercher des tâches | ✅ |
-| US-6 | Commenter une tâche | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
+| US-6 | Commenter une tâche | ✅ |
+| US-8 | Historique des changements de statut | ✅ |
 | US-9 | Statistiques calculées par la base | ✅ |
 | US-10 | Limiter les tâches en cours par personne | ✅ |
 | US-11 | Trier et paginer les listes | ✅ |
+| Bonus | Problème N+1 avant / après `@EntityGraph` | ✅ |
 
 ## Choix de conception
 
@@ -83,6 +87,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **`equals` sur l'id, `hashCode` constant** : l'id vaut `null` avant le premier `save`, puis reçoit une valeur. Un hashCode basé sur l'id changerait et rendrait les `HashSet` incohérents.
 - **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
 - **Records pour les résultats de statistiques** : `ChargeUtilisateur` et `TacheEnRetard` ne sont pas des entités (pas de table). Ce sont des résultats de calcul en lecture seule, remplis directement par les requêtes JPQL.
+- **`@EntityGraph` en mode `LOAD`** : on ajoute le chargement de la personne et des étiquettes sans changer celui des autres champs (les commentaires restent chargés), pour ne rien casser chez les autres US.
 
 ## US-4 : la recherche de tâches
 
@@ -134,7 +139,8 @@ Deux listes peuvent être triées et découpées en pages, **par la base** (`ord
 | toutes les tâches | `TacheService.lister(Sort)` | `TacheService.listerParPage(Pageable)` |
 | résultats de recherche | (via le `Pageable`) | `RechercheTachesService.rechercherParPage(..., Pageable)` |
 
-- `findAll(Sort)` et `findAll(Pageable)` sont fournis par `JpaRepository` : rien à écrire dans le repository.
+- `findAll(Sort)` et `findAll(Pageable)` sont fournis par `JpaRepository`. `findAll(Sort)` est redéclaré
+  dans `TacheRepository` uniquement pour lui ajouter l'`@EntityGraph` du bonus N+1.
 - La recherche paginée est une nouvelle `@Query` avec une **`countQuery`** : `select count(distinct t)`.
   Le `distinct` évite de compter deux fois une tâche qui a plusieurs étiquettes.
 - On demande une page avec `PageRequest.of(numero, taille, Sort.by("attribut"))` ; les pages sont
@@ -146,15 +152,11 @@ Points d'attention :
   `compareTo` de `Tache` (tri en Java).
 - **Échéances vides** : en tri croissant par la base, H2 place les tâches sans échéance **en premier**,
   alors que le `compareTo` de `Tache` les place en dernier.
-- **N + 1** : `show-sql` montre une requête par assigné et par liste d'étiquettes après chaque page
-  (piste d'optimisation : `@EntityGraph`, bonus).
+- **N + 1** : corrigé par le bonus (voir « Bonus : le problème N+1 » plus bas) : `@EntityGraph` sur
+  `findAll(Sort)`, et chargement par lots pour la pagination.
 
 Démonstration : `DemoKanban.demoUs11()`. La recherche « étiquette back », par pages de 2,
 donne 5 tâches sur 3 pages.
-
-## Ce qui n'a pas été fait
-
-*(à compléter en fin de projet)*
 
 ## US-9 : statistiques calculées par la base
 
@@ -170,32 +172,74 @@ Les résultats sont des **projections dans des records** (`ChargeUtilisateur`, `
 la requête construit directement ces objets avec `SELECT new ...`, sans charger d'entités `Tache`.
 
 **Différence avec `Statistiques` (calcul en Java)** : pour obtenir la charge par personne, `Statistiques`
-a besoin de toutes les tâches, chargées en 16 requêtes avec les données de démonstration.
-`StatistiquesService` envoie une seule requête, et la base ne renvoie que le résultat.
+a besoin de **toutes les tâches complètes** (2 requêtes depuis le bonus N+1, 28 avant), puis compte en Java.
+`StatistiquesService` envoie une seule requête, et la base ne renvoie que le résultat (une ligne par personne).
 
 `StatistiquesRepository` hérite de `Repository` (et pas de `JpaRepository`) : il n'expose que ses
 requêtes de lecture, sans `save` ni `delete`.
 
+Choix : seules les personnes qui ont au moins une tâche en cours apparaissent dans la charge (la requête
+part des tâches avec un `JOIN`). Pour afficher aussi les personnes libres, il faudrait partir des
+utilisateurs avec un `LEFT JOIN`.
+
 ## US-6 : commenter une tâche
 
-Permet d'ajouter des commentaires aux tâches et de les lister. La suppression d’une tâche supprime
+Permet d'ajouter des commentaires aux tâches et de les lister. La suppression d'une tâche supprime
 également ses commentaires.
 
-- Entité `Commentaire` (package `model`) avec:
-  - `auteur` (`Utilisateur`, obligatoire)
-  - `tache` (`Tache`, obligatoire)
-  - `date` (`LocalDateTime`, automatique si non fournie)
-  - `texte` (obligatoire, max 2000 caractères)
+- Entité `Commentaire` (package `model`) avec :
+    - `auteur` (`Utilisateur`, obligatoire)
+    - `tache` (`Tache`, obligatoire)
+    - `date` (`LocalDateTime`, automatique si non fournie)
+    - `texte` (obligatoire, max 2000 caractères)
 - Relation dans `Tache` : `@OneToMany(mappedBy="tache", cascade=ALL, orphanRemoval=true, fetch=EAGER)` avec `@OrderBy("date ASC")` pour un listage chronologique.
 - Méthode métier `Tache.commenter(Utilisateur auteur, String texte)` qui crée et associe un commentaire à la tâche.
 - Service `TacheService` :
-  - `commenter(Long idTache, Long idAuteur, String texte)` ajoute un commentaire (vérifie l'existence de la tâche et de l'utilisateur).
-  - `listerCommentaires(Long idTache)` renvoie la liste des commentaires (ordre chronologique).
-- Suppression en cascade: `TacheService.supprimer(id)` supprime également les commentaires liés via `cascade + orphanRemoval`.
+    - `commenter(Long idTache, Long idAuteur, String texte)` ajoute un commentaire (vérifie l'existence de la tâche et de l'utilisateur).
+    - `listerCommentaires(Long idTache)` renvoie la liste des commentaires (ordre chronologique).
+- Suppression en cascade : `TacheService.supprimer(id)` supprime également les commentaires liés via `cascade + orphanRemoval`.
 
-Exemples d'utilisation (depuis un service ou la démo):
+Exemples d'utilisation (depuis un service ou la démo) :
 
 ```java
 Commentaire c = tacheService.commenter(idTache, idAuteur, "Mon commentaire");
 List<Commentaire> commentaires = tacheService.listerCommentaires(idTache);
 ```
+
+## Bonus : le problème N+1 avant / après
+
+### Le problème
+Pour afficher le tableau (12 tâches), Hibernate faisait **28 requêtes** :
+1 pour les tâches, puis 3 pour les personnes assignées, 12 pour les étiquettes et 12 pour les commentaires,
+soit une requête **par tâche** pour chaque collection (`@ManyToOne` et `EAGER` chargés un par un).
+
+### La solution
+1. **`@EntityGraph`** dans `TacheRepository`, sur `findAll()`, `findAll(Sort)` et les recherches simples d'US-4 :
+   la personne et les étiquettes sont chargées **dans la même requête** que les tâches (`left join`).
+   ```java
+   @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+   List<Tache> findAll();
+   ```
+   `LOAD` : les autres champs gardent leur chargement habituel (les commentaires restent chargés).
+
+2. **Chargement par lots** pour les commentaires, dans `application.properties` :
+   ```properties
+   spring.jpa.properties.hibernate.default_batch_fetch_size=20
+   ```
+   Les commentaires de toutes les tâches sont chargés en **une** requête (`where tache_id in (...)`).
+   On ne les met pas dans l'`@EntityGraph` : joindre deux collections (étiquettes et commentaires)
+   dans la même requête multiplierait les lignes et dupliquerait les commentaires.
+
+### Résultat
+
+| Pour afficher le tableau | Avant | Après |
+|---|---|---|
+| Requêtes SQL | 28 | **2** |
+| Lignes de la console (démo complète) | 4 577 | 2 330 |
+
+Non modifiés volontairement : les `@Query` de recherche multicritère et de pagination (US-4, US-11),
+qui ont déjà leurs propres jointures. Elles profitent quand même du chargement par lots.
+
+## Ce qui n'a pas été fait
+
+*(à compléter en fin de projet)*
