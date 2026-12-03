@@ -50,6 +50,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Pilote JDBC PostgreSQL (pour le profil postgres) -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.4</version>
+            <scope>runtime</scope>
         <!-- Dépendances de test (JUnit, Mockito, AssertJ, etc.) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
