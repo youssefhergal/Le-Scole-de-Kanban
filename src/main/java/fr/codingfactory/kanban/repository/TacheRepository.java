@@ -4,6 +4,8 @@ import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -16,4 +18,20 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
     List<Tache> findByAssigneId(Long idAssigne);
 
     List<Tache> findByTitreContainingIgnoreCase(String mot);
+
+    @Query("""
+            select distinct t from Tache t
+            left join t.assigne a
+            left join t.etiquettes e
+            where (:statut is null or t.statut = :statut)
+              and (:priorite is null or t.priorite = :priorite)
+              and (:idAssigne is null or a.id = :idAssigne)
+              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
+              and (:etiquette is null or lower(e) = lower(:etiquette))
+            """)
+    List<Tache> rechercher(@Param("statut") Statut statut,
+                           @Param("priorite") Priorite priorite,
+                           @Param("idAssigne") Long idAssigne,
+                           @Param("mot") String mot,
+                           @Param("etiquette") String etiquette);
 }
