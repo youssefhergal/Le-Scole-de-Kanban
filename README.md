@@ -27,6 +27,26 @@ Au premier lancement, des données de démonstration sont créées (3 utilisateu
 Elles sont enregistrées dans `data/kanban.mv.db` et retrouvées aux lancements suivants.
 Pour repartir d'une base vide : arrêter l'application et supprimer le dossier `data/`.
 
+## Menu console (US-7)
+
+Après le scénario de démonstration, un menu s'affiche dans la console :
+
+| Choix | Action |
+|---|---|
+| 1 | Lister les tâches, colonne par colonne |
+| 2 | Créer une tâche (priorité MOYENNE si non précisée) |
+| 3 | Faire avancer une tâche |
+| 4 | Rechercher (critères facultatifs et combinables) |
+| 0 | Quitter, ce qui arrête l'application |
+
+- `MenuConsole` (package `config`) ne contient aucune règle métier : il appelle les services.
+- Les refus métier (`KanbanException`) et les saisies invalides sont affichés, puis le menu reprend.
+- Les requêtes SQL sont masquées pour garder le menu lisible. Pour les afficher
+  (démonstration du N+1) :
+  ```bash
+  mvn spring-boot:run -Dspring-boot.run.arguments=--spring.jpa.show-sql=true
+  ```
+
 ## Console H2
 
 Pendant que l'application tourne : http://localhost:8080/h2-console
@@ -64,7 +84,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | `repository` | Interfaces Spring Data (`TacheRepository`, `ProjetRepository`, `UtilisateurRepository`, `ChangementStatutRepository`, `StatistiquesRepository`) |
 | `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `ProjetService`, `UtilisateurService`, `RechercheTachesService`, `LimiteEnCoursService`, `HistoriqueService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
-| `config` | Scénario de démonstration (`DemoKanban`) |
+| `config` | Scénario de démonstration (`DemoKanban`) et menu console (`MenuConsole`) |
 
 ## User stories terminées
 
@@ -76,6 +96,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ✅ |
 | US-6 | Commenter une tâche | ✅ |
+| US-7 | Menu console | ✅ |
 | US-8 | Historique des changements de statut | ✅ |
 | US-9 | Statistiques calculées par la base | ✅ |
 | US-10 | Limiter les tâches en cours par personne | ✅ |
