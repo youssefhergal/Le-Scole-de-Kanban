@@ -69,7 +69,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-1 | Données conservées à l'arrêt du programme | ✅ |
 | US-2 | Gérer les tâches | ⬜ |
 | US-3 | Gérer les utilisateurs | ⬜ |
-| US-4 | Rechercher des tâches | ⬜ |
+| US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
 
 ## Choix de conception
@@ -78,6 +78,28 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **Les enums sont stockés en texte** (`@Enumerated(EnumType.STRING)`) : avec la valeur par défaut (la position), ajouter un statut au milieu de l'enum corromprait les données existantes.
 - **`equals` sur l'id, `hashCode` constant** : l'id vaut `null` avant le premier `save`, puis reçoit une valeur. Un hashCode basé sur l'id changerait et rendrait les `HashSet` incohérents.
 - **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
+
+## US-4 : la recherche de tâches
+
+Service : `RechercheTachesService` (package `service`), qui utilise `TacheRepository`.
+
+**Requêtes dérivées** (un critère à la fois, Spring déduit la requête du nom de la méthode) :
+
+| Méthode | Recherche |
+|---|---|
+| `findByStatut` | par statut |
+| `findByPriorite` | par priorité |
+| `findByAssigneId` | par personne assignée (on traverse la relation `assigne`) |
+| `findByTitreContainingIgnoreCase` | par mot du titre, sans tenir compte de la casse |
+
+**Requête JPQL `@Query` `rechercher`** : tous les critères à la fois, facultatifs et combinables.
+- Chaque critère s'écrit `(:critere is null or ...)` : un paramètre `null` désactive son filtre.
+- `left join t.etiquettes e` permet de chercher par étiquette ; `distinct` retire les doublons
+  créés par cette jointure (une tâche avec deux étiquettes apparaîtrait deux fois).
+- `lower(...)` des deux côtés rend la recherche insensible à la casse.
+- Le service transforme un texte vide ou fait d'espaces en `null`, pour que le critère soit ignoré.
+
+Exemple : `rechercher(Statut.EN_COURS, null, null, null, "back")` renvoie les tâches en cours étiquetées « back ».
 
 ## Ce qui n'a pas été fait
 
