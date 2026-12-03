@@ -23,6 +23,9 @@ mvn spring-boot:run
 ```
 ou lancer `KanbanApplication` depuis l'IDE.
 
+Pour un affichage propre (UTF-8, sans logs ni SQL) : `.\lancer-kanban.ps1`. Toutes les façons de lancer
+l'application, les options et les problèmes fréquents sont décrits dans [LANCER.md](LANCER.md).
+
 Au premier lancement, des données de démonstration sont créées (3 utilisateurs, 12 tâches).
 Elles sont enregistrées dans `data/kanban.mv.db` et retrouvées aux lancements suivants.
 Pour repartir d'une base vide : arrêter l'application et supprimer le dossier `data/`.
@@ -56,15 +59,32 @@ Notes:
 - La console H2 est désactivée sur le profil Postgres.
 ## Menu console (US-7)
 
-Après le scénario de démonstration, un menu s'affiche dans la console :
+Au démarrage, le menu s'affiche directement (les données de démonstration sont créées avant,
+au premier lancement, par `DonneesDemo`). Toutes les user stories y sont accessibles :
 
-| Choix | Action |
-|---|---|
-| 1 | Afficher le tableau, colonne par colonne |
-| 2 | Créer une tâche (priorité MOYENNE si non précisée) |
-| 3 | Faire avancer une tâche |
-| 4 | Rechercher (critères facultatifs et combinables) |
-| 0 | Quitter, ce qui arrête l'application |
+| Choix | Action | US |
+|---|---|---|
+| 1 | Afficher le tableau, colonne par colonne | US-1 |
+| 2 | Détail d'une tâche : informations, commentaires, historique des statuts | US-6, US-8 |
+| 3 | Créer une tâche (priorité MOYENNE si non précisée) | US-2 |
+| 4 | Modifier une tâche (un champ laissé vide garde sa valeur) | US-2 |
+| 5 | Faire avancer une tâche dans la colonne suivante | US-2, US-10 |
+| 6 | Changer le statut d'une tâche | US-2, US-10 |
+| 7 | Assigner une tâche | US-2, US-10 |
+| 8 | Ajouter une étiquette | US-2 |
+| 9 | Commenter une tâche | US-6 |
+| 10 | Supprimer une tâche (avec confirmation) | US-2 |
+| 11 | Rechercher (critères facultatifs et combinables) | US-4 |
+| 12 | Lister page par page, tri au choix (échéance, titre, statut, plus récentes) | US-11 |
+| 13 | Utilisateurs, avec leurs tâches en cours par rapport à la limite | US-3, US-10 |
+| 14 | Créer un utilisateur | US-3 |
+| 15 | Projets et leurs tâches | US-5 |
+| 16 | Créer un projet | US-5 |
+| 17 | Ranger une tâche dans un projet | US-5 |
+| 18 | Supprimer un projet et ses tâches (avec confirmation) | US-5 |
+| 19 | Statistiques : en mémoire, calculées par la base, limite par personne | US-9, US-10 |
+| 20 | Démonstration complète de toutes les user stories (`DemoKanban`) | toutes |
+| 0 | Quitter, ce qui arrête l'application | |
 
 - `MenuConsole` (package `config`) ne contient aucune règle métier : il appelle les services.
 - Les refus métier (`KanbanException`) et les saisies invalides sont affichés, puis le menu reprend.
@@ -114,7 +134,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | `repository` | Interfaces Spring Data (`TacheRepository`, `ProjetRepository`, `UtilisateurRepository`, `ChangementStatutRepository`, `StatistiquesRepository`) |
 | `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `ProjetService`, `UtilisateurService`, `RechercheTachesService`, `LimiteEnCoursService`, `HistoriqueService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
-| `config` | Scénario de démonstration (`DemoKanban`) et menu console (`MenuConsole`) |
+| `config` | Données de démo (`DonneesDemo`), démonstration (`DemoKanban`), menu console (`MenuConsole`), mise en forme (`Affichage`) |
 
 ## User stories terminées
 
@@ -138,7 +158,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **`Utilisateur` n'est plus un record** : JPA a besoin d'un constructeur sans argument et de champs non `final` pour recréer les objets lus en base.
 - **Les enums sont stockés en texte** (`@Enumerated(EnumType.STRING)`) : avec la valeur par défaut (la position), ajouter un statut au milieu de l'enum corromprait les données existantes.
 - **`equals` sur l'id, `hashCode` constant** : l'id vaut `null` avant le premier `save`, puis reçoit une valeur. Un hashCode basé sur l'id changerait et rendrait les `HashSet` incohérents.
-- **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
+- **Données de démonstration créées au premier lancement seulement** : `DonneesDemo` vérifie d'abord si la base contient des utilisateurs.
 - **Records pour les résultats de statistiques** : `ChargeUtilisateur` et `TacheEnRetard` ne sont pas des entités (pas de table). Ce sont des résultats de calcul en lecture seule, remplis directement par les requêtes JPQL.
 - **`@EntityGraph` en mode `LOAD`** : on ajoute le chargement de la personne et des étiquettes sans changer celui des autres champs (les commentaires restent chargés), pour ne rien casser chez les autres US.
 

@@ -172,9 +172,7 @@ final class Affichage {
         entetes.addAll(List.of("Échéance", "Assignée"));
         largeurs.addAll(List.of(8, 12));
 
-        System.out.println(bordure("┌", "┬", "┐", largeurs));
-        System.out.println(ligne(entetes.stream().map(e -> new Cellule(e, Affichage::gras)).toList(), largeurs));
-        System.out.println(bordure("├", "┼", "┤", largeurs));
+        List<List<Cellule>> lignes = new ArrayList<>();
         for (Tache t : taches) {
             List<Cellule> cellules = new ArrayList<>();
             cellules.add(new Cellule(String.valueOf(t.getId()), UnaryOperator.identity()));
@@ -187,13 +185,26 @@ final class Affichage {
             cellules.add(t.getAssigne() == null
                     ? new Cellule("-", Affichage::gris)
                     : new Cellule(t.getAssigne().getNom(), UnaryOperator.identity()));
-            System.out.println(ligne(cellules, largeurs));
+            lignes.add(cellules);
         }
+        grille(entetes, largeurs, lignes);
+    }
+
+    /** Tableau encadré quelconque : en-têtes, largeur de chaque colonne, puis les lignes. */
+    static void grille(List<String> entetes, List<Integer> largeurs, List<List<Cellule>> lignes) {
+        System.out.println(bordure("┌", "┬", "┐", largeurs));
+        System.out.println(ligne(entetes.stream().map(e -> new Cellule(e, Affichage::gras)).toList(), largeurs));
+        System.out.println(bordure("├", "┼", "┤", largeurs));
+        lignes.forEach(cellules -> System.out.println(ligne(cellules, largeurs)));
         System.out.println(bordure("└", "┴", "┘", largeurs));
     }
 
     /** Texte d'une case et la couleur à lui appliquer une fois mis à la bonne largeur. */
-    private record Cellule(String texte, UnaryOperator<String> style) {
+    record Cellule(String texte, UnaryOperator<String> style) {
+
+        static Cellule de(String texte) {
+            return new Cellule(texte, UnaryOperator.identity());
+        }
     }
 
     private static Cellule celluleEcheance(Tache t) {
@@ -231,7 +242,24 @@ final class Affichage {
         return sb.toString();
     }
 
+    /**
+     * Affiche deux listes côte à côte (le menu) ; les lignes peuvent contenir des couleurs,
+     * la largeur est calculée sur le texte visible.
+     */
+    static void deuxColonnes(List<String> gauche, List<String> droite, int largeurGauche) {
+        for (int i = 0; i < Math.max(gauche.size(), droite.size()); i++) {
+            String g = i < gauche.size() ? gauche.get(i) : "";
+            String d = i < droite.size() ? droite.get(i) : "";
+            System.out.println((g + " ".repeat(Math.max(1, largeurGauche - largeurVisible(g))) + d).stripTrailing());
+        }
+    }
+
     // ---------- Outils ----------
+
+    /** Longueur du texte tel qu'il s'affiche, sans les codes de couleur. */
+    static int largeurVisible(String texte) {
+        return texte.replaceAll("\u001B\\[[0-9;]*m", "").length();
+    }
 
     /** Le texte coupé ou complété par des espaces pour faire exactement {@code largeur} caractères. */
     static String completer(String texte, int largeur) {
