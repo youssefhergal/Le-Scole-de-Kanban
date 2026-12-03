@@ -34,4 +34,8 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
                            @Param("idAssigne") Long idAssigne,
                            @Param("mot") String mot,
                            @Param("etiquette") String etiquette);
+
+
+    // US-10 : nombre de tâches d'une personne dans un statut donné
+    long countByAssigneIdAndStatut(Long idAssigne, Statut statut);
 }
