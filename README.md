@@ -68,7 +68,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 |---|---|---|
 | US-1 | Données conservées à l'arrêt du programme | ✅ |
 | US-2 | Gérer les tâches | ⬜ |
-| US-3 | Gérer les utilisateurs | ⬜ |
+| US-3 | Gérer les utilisateurs | ✅ |
 | US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
 | US-9 | Statistiques calculées par la base | ✅ |
