@@ -49,6 +49,14 @@
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
         </dependency>
+
+        <!-- Pilote JDBC PostgreSQL (pour le profil postgres) -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.4</version>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 
     <!-- (4) NOUVEAU : permet de lancer avec "mvn spring-boot:run" -->

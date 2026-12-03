@@ -27,6 +27,34 @@ Au premier lancement, des données de démonstration sont créées (3 utilisateu
 Elles sont enregistrées dans `data/kanban.mv.db` et retrouvées aux lancements suivants.
 Pour repartir d'une base vide : arrêter l'application et supprimer le dossier `data/`.
 
+### Utiliser PostgreSQL avec Docker (profil postgres)
+
+Une configuration alternative permet d'utiliser PostgreSQL démarré via Docker.
+
+1. Démarrer la base Postgres avec Docker Compose (à la racine du projet) :
+
+   ```bash
+   docker compose up -d
+   ```
+
+   La base est disponible sur `localhost:5432` avec:
+   - Base: `kanban`
+   - Utilisateur: `kanban`
+   - Mot de passe: `kanban`
+
+2. Lancer l'application avec le profil Spring `postgres`:
+
+   ```bash
+   mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+   ```
+
+   ou depuis l'IDE en ajoutant le profil actif `postgres` (Run/Debug configuration > Active profiles).
+
+Notes:
+- Le profil par défaut reste H2 (fichier `application.properties`).
+- Le profil Postgres est défini dans `src/main/resources/application-postgres.properties`.
+- La console H2 est désactivée sur le profil Postgres.
+
 ## Console H2
 
 Pendant que l'application tourne : http://localhost:8080/h2-console
