@@ -49,6 +49,8 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
                                echeance
 ```
 
+- `PROJET` (US-5) : `id`, `nom`. La table `TACHE` porte la clé étrangère `projet_id` (FK → `PROJET`, nullable).
+- Une tâche appartient à **0 ou 1** projet ; un projet contient plusieurs tâches.
 - Une tâche est assignée à **0 ou 1** utilisateur (`@ManyToOne`).
 - Les étiquettes d'une tâche sont stockées dans une table à part (`@ElementCollection`).
 - `COMMENTAIRE` (US-6) : `id`, `texte`, `date`, `auteur_id` (FK → `UTILISATEUR`), `tache_id` (FK → `TACHE`).
@@ -58,9 +60,9 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 
 | Package | Rôle |
 |---|---|
-| `model` | Entités JPA et règles métier (`Tache`, `Utilisateur`, `Commentaire`, `ChangementStatut`, `Statut`, `Priorite`) ; records de projection pour les statistiques (`ChargeUtilisateur`, `TacheEnRetard`) |
-| `repository` | Interfaces Spring Data (`TacheRepository`, `UtilisateurRepository`, `ChangementStatutRepository`, `StatistiquesRepository`) |
-| `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `UtilisateurService`, `RechercheTachesService`, `LimiteEnCoursService`, `HistoriqueService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
+| `model` | Entités JPA et règles métier (`Tache`, `Projet`, `Utilisateur`, `Commentaire`, `ChangementStatut`, `Statut`, `Priorite`) ; records de projection pour les statistiques (`ChargeUtilisateur`, `TacheEnRetard`) |
+| `repository` | Interfaces Spring Data (`TacheRepository`, `ProjetRepository`, `UtilisateurRepository`, `ChangementStatutRepository`, `StatistiquesRepository`) |
+| `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `ProjetService`, `UtilisateurService`, `RechercheTachesService`, `LimiteEnCoursService`, `HistoriqueService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
 | `config` | Scénario de démonstration (`DemoKanban`) |
 
@@ -72,7 +74,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-2 | Gérer les tâches | ✅ |
 | US-3 | Gérer les utilisateurs | ✅ |
 | US-4 | Rechercher des tâches | ✅ |
-| US-5 | Organiser les tâches en projets | ⬜ |
+| US-5 | Organiser les tâches en projets | ✅ |
 | US-6 | Commenter une tâche | ✅ |
 | US-8 | Historique des changements de statut | ✅ |
 | US-9 | Statistiques calculées par la base | ✅ |
@@ -88,6 +90,21 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
 - **Records pour les résultats de statistiques** : `ChargeUtilisateur` et `TacheEnRetard` ne sont pas des entités (pas de table). Ce sont des résultats de calcul en lecture seule, remplis directement par les requêtes JPQL.
 - **`@EntityGraph` en mode `LOAD`** : on ajoute le chargement de la personne et des étiquettes sans changer celui des autres champs (les commentaires restent chargés), pour ne rien casser chez les autres US.
+
+## US-5 : organiser les tâches en projets
+
+- **Relation** : `Tache.projet` (`@ManyToOne`) porte la clé étrangère `projet_id` : c'est le côté
+  propriétaire. `Projet.taches` (`@OneToMany(mappedBy = "projet")`) en est le côté inverse.
+- **Les deux côtés restent cohérents** : seule la méthode `Projet.ajouterTache` modifie la relation.
+  Une tâche déjà rangée ailleurs change de projet.
+- **Suppression** : `cascade = CascadeType.ALL` supprime les tâches avec leur projet, ainsi que leurs
+  étiquettes, commentaires et historique. Pas d'`orphanRemoval` : une tâche peut changer de projet.
+- **Service** : `ProjetService` (`creer`, `lister`, `trouver`, `ajouterTache`, `listerTaches`, `supprimer`).
+  Un projet inconnu lève une `ProjetIntrouvableException`.
+- **Liste des tâches d'un projet** : requête dérivée `findByProjetIdOrderById`.
+
+Démonstration : `DemoKanban.demoUs5()`. Sur une base créée avant US-5, les projets de démonstration
+n'existent pas : supprimer le dossier `data/` pour les créer.
 
 ## US-4 : la recherche de tâches
 
@@ -215,9 +232,9 @@ soit une requête **par tâche** pour chaque collection (`@ManyToOne` et `EAGER`
 
 ### La solution
 1. **`@EntityGraph`** dans `TacheRepository`, sur `findAll()`, `findAll(Sort)` et les recherches simples d'US-4 :
-   la personne et les étiquettes sont chargées **dans la même requête** que les tâches (`left join`).
+   la personne, le projet et les étiquettes sont chargés **dans la même requête** que les tâches (`left join`).
    ```java
-   @EntityGraph(attributePaths = {"assigne", "etiquettes"}, type = EntityGraphType.LOAD)
+   @EntityGraph(attributePaths = {"assigne", "projet", "etiquettes"}, type = EntityGraphType.LOAD)
    List<Tache> findAll();
    ```
    `LOAD` : les autres champs gardent leur chargement habituel (les commentaires restent chargés).
