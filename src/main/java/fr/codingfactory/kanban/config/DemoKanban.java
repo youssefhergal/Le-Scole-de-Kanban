@@ -1,12 +1,14 @@
 package fr.codingfactory.kanban.config;
 
 import fr.codingfactory.kanban.exception.KanbanException;
+import fr.codingfactory.kanban.exception.LimiteEnCoursException;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.exception.TransitionInvalideException;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.model.Utilisateur;
+import fr.codingfactory.kanban.service.LimiteEnCoursService;
 import fr.codingfactory.kanban.service.RechercheTachesService;
 import fr.codingfactory.kanban.service.Statistiques;
 import fr.codingfactory.kanban.service.TacheService;
@@ -16,9 +18,11 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -32,11 +36,13 @@ public class DemoKanban implements CommandLineRunner {
     private final TacheService tacheService;
     private final UtilisateurService utilisateurService;
     private final RechercheTachesService rechercheTachesService;
+    private final LimiteEnCoursService limiteEnCoursService;
 
-    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService, RechercheTachesService rechercheTachesService) {
+    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService, RechercheTachesService rechercheTachesService,LimiteEnCoursService limiteEnCoursService) {
         this.tacheService = tacheService;
         this.utilisateurService = utilisateurService;
         this.rechercheTachesService = rechercheTachesService;
+        this.limiteEnCoursService = limiteEnCoursService;
     }
 
     @Override
@@ -75,6 +81,7 @@ public class DemoKanban implements CommandLineRunner {
         System.out.println();
 
         demoUs4();
+        demoUs10();
 
         // ---------- 4. Les erreurs métier ----------
         System.out.println("=== ERREURS ===");
@@ -207,5 +214,27 @@ public class DemoKanban implements CommandLineRunner {
 
     private static void afficher(String critere, List<Tache> resultat) {
         System.out.println(critere + " -> " + titres(resultat));
+    }
+
+    // ---------- US-10 : limite de tâches en cours ----------
+
+    private void demoUs10() {
+        System.out.println("=== LIMITE DE TÂCHES EN COURS (US-10) : "
+                + limiteEnCoursService.getLimite() + " par personne ===");
+
+        tacheService.lister().stream()
+                .map(Tache::getAssigne)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted(Comparator.comparing(Utilisateur::getNom))
+                .forEach(u -> {
+                    try {
+                        limiteEnCoursService.verifier(u);
+                        System.out.println(u.getNom() + " -> peut commencer une nouvelle tâche");
+                    } catch (LimiteEnCoursException e) {
+                        System.out.println(u.getNom() + " -> refus : " + e.getMessage());
+                    }
+                });
+        System.out.println();
     }
 }
