@@ -56,9 +56,9 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 
 | Package | Rôle |
 |---|---|
-| `model` | Entités JPA et règles métier (`Tache`, `Utilisateur`, `Statut`, `Priorite`) |
-| `repository` | Interfaces Spring Data (`TacheRepository`, `UtilisateurRepository`) |
-| `service` | Logique applicative ; seuls les services utilisent les repositories |
+| `model` | Entités JPA et règles métier (`Tache`, `Utilisateur`, `Statut`, `Priorite`) ; records de projection pour les statistiques (`ChargeUtilisateur`, `TacheEnRetard`) |
+| `repository` | Interfaces Spring Data (`TacheRepository`, `UtilisateurRepository`, `StatistiquesRepository`) |
+| `service` | Logique applicative ; seuls les services utilisent les repositories (`TacheService`, `UtilisateurService`, `StatistiquesService`). `Statistiques` calcule en mémoire avec des streams |
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
 | `config` | Scénario de démonstration (`DemoKanban`) |
 
@@ -71,6 +71,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-3 | Gérer les utilisateurs | ⬜ |
 | US-4 | Rechercher des tâches | ⬜ |
 | US-5 | Organiser les tâches en projets | ⬜ |
+| US-9 | Statistiques calculées par la base | ✅ |
 
 ## Choix de conception
 
@@ -78,11 +79,28 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **Les enums sont stockés en texte** (`@Enumerated(EnumType.STRING)`) : avec la valeur par défaut (la position), ajouter un statut au milieu de l'enum corromprait les données existantes.
 - **`equals` sur l'id, `hashCode` constant** : l'id vaut `null` avant le premier `save`, puis reçoit une valeur. Un hashCode basé sur l'id changerait et rendrait les `HashSet` incohérents.
 - **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
+- **Records pour les résultats de statistiques** : `ChargeUtilisateur` et `TacheEnRetard` ne sont pas des entités (pas de table). Ce sont des résultats de calcul en lecture seule, remplis directement par les requêtes JPQL.
 
 ## Ce qui n'a pas été fait
 
 *(à compléter en fin de projet)*
 
----
+## US-9 : statistiques calculées par la base
 
-Les réponses aux questions du TP 1 sont dans [docs/TP1-reponses.md](docs/TP1-reponses.md).
+Les requêtes sont dans `StatistiquesRepository` (JPQL avec `@Query`), utilisées par `StatistiquesService`
+et affichées par `DemoKanban.demoUs9()`.
+
+- **Charge par personne** : `JOIN` vers l'utilisateur assigné, `GROUP BY` sur l'utilisateur et `COUNT`
+  des tâches non terminées, de la personne la plus chargée à la moins chargée.
+- **Tâches en retard** : échéance avant `CURRENT_DATE` et statut différent de `TERMINEE`.
+  Le `LEFT JOIN` garde les tâches non assignées.
+
+Les résultats sont des **projections dans des records** (`ChargeUtilisateur`, `TacheEnRetard`) :
+la requête construit directement ces objets avec `SELECT new ...`, sans charger d'entités `Tache`.
+
+**Différence avec `Statistiques` (calcul en Java)** : pour obtenir la charge par personne, `Statistiques`
+a besoin de toutes les tâches, chargées en 16 requêtes avec les données de démonstration.
+`StatistiquesService` envoie une seule requête, et la base ne renvoie que le résultat.
+
+`StatistiquesRepository` hérite de `Repository` (et pas de `JpaRepository`) : il n'expose que ses
+requêtes de lecture, sans `save` ni `delete`.

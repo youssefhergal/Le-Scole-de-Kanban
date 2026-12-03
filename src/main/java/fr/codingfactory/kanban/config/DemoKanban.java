@@ -12,6 +12,7 @@ import fr.codingfactory.kanban.service.TacheService;
 import fr.codingfactory.kanban.service.UtilisateurService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import fr.codingfactory.kanban.service.StatistiquesService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -30,10 +31,13 @@ public class DemoKanban implements CommandLineRunner {
 
     private final TacheService tacheService;
     private final UtilisateurService utilisateurService;
+    private final StatistiquesService statistiquesService;
 
-    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService) {
+    public DemoKanban(TacheService tacheService, UtilisateurService utilisateurService,
+                      StatistiquesService statistiquesService) {
         this.tacheService = tacheService;
         this.utilisateurService = utilisateurService;
+        this.statistiquesService = statistiquesService;
     }
 
     @Override
@@ -96,6 +100,24 @@ public class DemoKanban implements CommandLineRunner {
         } catch (KanbanException e) {
             System.out.println("Erreur : " + e.getMessage());
         }
+        demoUs9();
+    }
+
+    // ---------- US-9 : statistiques calculées par la base ----------
+
+    private void demoUs9() {
+        System.out.println();
+        System.out.println("=== US-9 : STATISTIQUES CALCULÉES PAR LA BASE (JPQL) ===");
+
+        System.out.println("Charge par personne :");
+        statistiquesService.chargeParPersonne().forEach(c ->
+                System.out.println("  " + c.nom() + " : " + c.nombreTaches() + " tâche(s) en cours"));
+
+        System.out.println("Tâches en retard :");
+        statistiquesService.tachesEnRetard().forEach(t ->
+                System.out.println("  #" + t.id() + " " + t.titre()
+                        + " (échéance " + t.echeance().format(FORMAT_DATE) + ", "
+                        + (t.nomAssigne() == null ? "non assignée" : t.nomAssigne()) + ")"));
     }
 
     // ---------- Jeu de données ----------
