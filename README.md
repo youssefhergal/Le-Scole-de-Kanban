@@ -71,6 +71,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-3 | Gérer les utilisateurs | ⬜ |
 | US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
+| US-10 | Limiter les tâches en cours par personne | ✅ |
 
 ## Choix de conception
 
@@ -100,6 +101,25 @@ Service : `RechercheTachesService` (package `service`), qui utilise `TacheReposi
 - Le service transforme un texte vide ou fait d'espaces en `null`, pour que le critère soit ignoré.
 
 Exemple : `rechercher(Statut.EN_COURS, null, null, null, "back")` renvoie les tâches en cours étiquetées « back ».
+
+## US-10 : limite de tâches en cours par personne
+
+La limite est réglée dans `application.properties`, sans toucher au code Java :
+```properties
+kanban.limite-en-cours=3
+```
+
+- `LimiteEnCoursService.verifier(Utilisateur)` compte les tâches EN_COURS de la personne
+  avec la requête dérivée `countByAssigneIdAndStatut`, et lance une `LimiteEnCoursException`
+  si la limite est déjà atteinte.
+- La limite est lue avec `@Value("${kanban.limite-en-cours}")`.
+- Le comptage est fait **par la base** (`select count(*)`), et pas en chargeant toutes les tâches en Java.
+- Une tâche sans assigné n'est soumise à aucune limite.
+- La vérification est appelée par `TacheService` (US-2) quand une tâche passe EN_COURS,
+  ou quand on assigne une tâche déjà EN_COURS.
+
+Démonstration : `DemoKanban.demoUs10()` vérifie chaque personne. Avec `kanban.limite-en-cours=2`,
+Chloé (2 tâches en cours) est refusée.
 
 ## Ce qui n'a pas été fait
 
