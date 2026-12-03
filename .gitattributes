@@ -1,0 +1,3 @@
+# Les scripts Windows gardent leurs fins de ligne CRLF, quel que soit le poste
+*.cmd text eol=crlf
+*.bat text eol=crlf
