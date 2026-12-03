@@ -70,6 +70,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-2 | Gérer les tâches | ⬜ |
 | US-3 | Gérer les utilisateurs | ✅ |
 | US-4 | Rechercher des tâches | ✅ |
+| US-6 | Commenter une tâche | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
 | US-9 | Statistiques calculées par la base | ✅ |
 | US-10 | Limiter les tâches en cours par personne | ✅ |
@@ -174,3 +175,27 @@ a besoin de toutes les tâches, chargées en 16 requêtes avec les données de d
 
 `StatistiquesRepository` hérite de `Repository` (et pas de `JpaRepository`) : il n'expose que ses
 requêtes de lecture, sans `save` ni `delete`.
+
+## US-6 : commenter une tâche
+
+Permet d'ajouter des commentaires aux tâches et de les lister. La suppression d’une tâche supprime
+également ses commentaires.
+
+- Entité `Commentaire` (package `model`) avec:
+  - `auteur` (`Utilisateur`, obligatoire)
+  - `tache` (`Tache`, obligatoire)
+  - `date` (`LocalDateTime`, automatique si non fournie)
+  - `texte` (obligatoire, max 2000 caractères)
+- Relation dans `Tache` : `@OneToMany(mappedBy="tache", cascade=ALL, orphanRemoval=true, fetch=EAGER)` avec `@OrderBy("date ASC")` pour un listage chronologique.
+- Méthode métier `Tache.commenter(Utilisateur auteur, String texte)` qui crée et associe un commentaire à la tâche.
+- Service `TacheService` :
+  - `commenter(Long idTache, Long idAuteur, String texte)` ajoute un commentaire (vérifie l'existence de la tâche et de l'utilisateur).
+  - `listerCommentaires(Long idTache)` renvoie la liste des commentaires (ordre chronologique).
+- Suppression en cascade: `TacheService.supprimer(id)` supprime également les commentaires liés via `cascade + orphanRemoval`.
+
+Exemples d'utilisation (depuis un service ou la démo):
+
+```java
+Commentaire c = tacheService.commenter(idTache, idAuteur, "Mon commentaire");
+List<Commentaire> commentaires = tacheService.listerCommentaires(idTache);
+```

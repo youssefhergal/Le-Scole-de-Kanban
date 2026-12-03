@@ -1,6 +1,7 @@
 package fr.codingfactory.kanban.service;
 
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
+import fr.codingfactory.kanban.model.Commentaire;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -116,6 +118,29 @@ public class TacheService {
 
     public void supprimer(Long id) {
         taches.delete(trouver(id));
+    }
+
+    // ---------- US-6 : commenter une tâche ----------
+
+    /**
+     * Ajoute un commentaire à une tâche existante.
+     * @throws TacheIntrouvableException si la tâche n'existe pas
+     * @throws fr.codingfactory.kanban.exception.UtilisateurIntrouvableException si l'auteur n'existe pas
+     */
+    public Commentaire commenter(Long idTache, Long idAuteur, String texte) {
+        Tache tache = trouver(idTache);
+        Utilisateur auteur = utilisateurService.trouver(idAuteur);
+        return tache.commenter(auteur, texte);
+    }
+
+    /**
+     * Les commentaires d'une tâche, en ordre chronologique (copie pour éviter toute modification externe).
+     * @throws TacheIntrouvableException si la tâche n'existe pas
+     */
+    @Transactional(readOnly = true)
+    public List<Commentaire> listerCommentaires(Long idTache) {
+        List<Commentaire> liste = trouver(idTache).getCommentaires();
+        return new ArrayList<>(liste);
     }
 
     /**
