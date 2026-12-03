@@ -66,10 +66,7 @@ public class Tache implements Comparable<Tache> {
     }
 
     public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
-        if (titre == null || titre.isBlank()) {
-            throw new IllegalArgumentException("Le titre d'une tâche est obligatoire");
-        }
-        this.titre = titre;
+        this.titre = validerTitre(titre);
         this.description = description;
         this.priorite = Objects.requireNonNull(priorite, "La priorité est obligatoire");
         this.echeance = echeance;
@@ -102,6 +99,22 @@ public class Tache implements Comparable<Tache> {
         this.statut = nouveauStatut;
     }
 
+    /**
+     * Fait passer la tâche dans la colonne suivante (A_FAIRE -> EN_COURS -> EN_REVUE -> TERMINEE).
+     *
+     * @throws TransitionInvalideException si la tâche est déjà terminée
+     */
+    public void faireAvancer() {
+        if (statut.estDernier()) {
+            throw new TransitionInvalideException("La tâche #" + id + " est déjà terminée : elle ne peut plus avancer");
+        }
+        changerStatut(statut.suivant());
+    }
+
+    public void renommer(String nouveauTitre) {
+        this.titre = validerTitre(nouveauTitre);
+    }
+
     public void ajouterEtiquette(String etiquette) {
         if (etiquette == null || etiquette.isBlank()) {
             throw new IllegalArgumentException("Une étiquette ne peut pas être vide");
@@ -125,6 +138,13 @@ public class Tache implements Comparable<Tache> {
 
     public void setEcheance(LocalDate echeance) {
         this.echeance = echeance;
+    }
+
+    private static String validerTitre(String titre) {
+        if (titre == null || titre.isBlank()) {
+            throw new IllegalArgumentException("Le titre d'une tâche est obligatoire");
+        }
+        return titre.strip();
     }
 
     // ---------- Getters ----------

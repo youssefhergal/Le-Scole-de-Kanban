@@ -79,6 +79,8 @@ public class DemoKanban implements CommandLineRunner {
             System.out.println();
         }
 
+        demoUs2();
+
         // ---------- 3. Les statistiques ----------
         Statistiques stats = new Statistiques(taches);
         System.out.println("=== STATISTIQUES ===");
@@ -210,6 +212,61 @@ public class DemoKanban implements CommandLineRunner {
                 .sorted(Map.Entry.comparingByKey((a, b) -> a.getNom().compareTo(b.getNom())))
                 .map(e -> e.getKey().getNom() + "=" + e.getValue())
                 .collect(Collectors.joining(", ", "{", "}"));
+    }
+
+    // ---------- US-2 : gérer les tâches ----------
+
+    /**
+     * Crée une tâche, la modifie, l'assigne, la fait avancer puis la supprime, en passant par TacheService.
+     * Après chaque opération, la tâche est relue en base pour montrer que la modification est enregistrée.
+     * Termine par les refus métier : tâche ou utilisateur inconnu, transitions interdites.
+     */
+    private void demoUs2() {
+        System.out.println("=== US-2 : GÉRER LES TÂCHES ===");
+        Utilisateur personne = utilisateurService.lister().stream()
+                .min(Comparator.comparing(Utilisateur::getId))
+                .orElseThrow();
+
+        Long id = tacheService.creer("Préparer la démo", "Brouillon", Priorite.BASSE, null).getId();
+        afficherDepuisLaBase("Créée", id);
+
+        tacheService.modifier(id, "Préparer la Sprint Review", "Scénario de 8 minutes",
+                Priorite.HAUTE, LocalDate.now().plusDays(3));
+        tacheService.ajouterEtiquette(id, "demo");
+        afficherDepuisLaBase("Modifiée", id);
+
+        tacheService.assigner(id, personne.getId());
+        afficherDepuisLaBase("Assignée", id);
+        essayer("Utilisateur inconnu", () -> tacheService.assigner(id, 999L));
+        essayer("A_FAIRE -> TERMINEE", () -> tacheService.changerStatut(id, Statut.TERMINEE));
+
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        tacheService.faireAvancer(id);
+        afficherDepuisLaBase("Avancée", id);
+        essayer("Avancer une tâche terminée", () -> tacheService.faireAvancer(id));
+        essayer("TERMINEE -> A_FAIRE", () -> tacheService.changerStatut(id, Statut.A_FAIRE));
+
+        tacheService.supprimer(id);
+        essayer("Relire la tâche supprimée", () -> tacheService.trouver(id));
+        System.out.println();
+    }
+
+    private void afficherDepuisLaBase(String operation, Long id) {
+        Tache tache = tacheService.trouver(id);
+        System.out.printf("%-10s : %s  %s  (%s)%n", operation, ligne(tache), tache.getEtiquettes(), tache.getStatut());
+    }
+
+    /** Exécute une opération qui doit être refusée, et affiche le message de l'exception métier. */
+    private static void essayer(String cas, Runnable operation) {
+        try {
+            operation.run();
+            System.out.printf("%-32s : aucune erreur (inattendu)%n", cas);
+        } catch (KanbanException e) {
+            System.out.printf("%-32s : %s%n", cas, e.getMessage());
+        }
     }
 
     // ---------- US-4 : recherches des taches ----------
