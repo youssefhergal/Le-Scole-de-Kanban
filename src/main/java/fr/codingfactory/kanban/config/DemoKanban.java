@@ -240,7 +240,7 @@ public class DemoKanban implements CommandLineRunner {
 
     // ---------- Affichage ----------
 
-    private static String ligne(Tache t) {
+    static String ligne(Tache t) {
         String echeance = t.getEcheance() == null ? "-----" : t.getEcheance().format(FORMAT_DATE);
         String assigne = t.getAssigne() == null ? "(non assignée)" : t.getAssigne().getNom();
         String retard = t.estEnRetard() ? "  [EN RETARD]" : "";
