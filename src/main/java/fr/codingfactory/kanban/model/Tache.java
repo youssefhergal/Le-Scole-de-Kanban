@@ -61,6 +61,10 @@ public class Tache implements Comparable<Tache> {
     @ManyToOne
     private Utilisateur assigne;
 
+    /** US-5 : projet de la tâche (facultatif) ; côté propriétaire de la relation. */
+    @ManyToOne
+    private Projet projet;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "tache_etiquettes", joinColumns = @JoinColumn(name = "tache_id"))
     @Column(name = "etiquette")
@@ -114,6 +118,11 @@ public class Tache implements Comparable<Tache> {
 
     public void assigner(Utilisateur utilisateur) {
         this.assigne = utilisateur;
+    }
+
+    /** US-5 : appelé uniquement par Projet.ajouterTache, qui met à jour les deux côtés de la relation. */
+    void rattacher(Projet projet) {
+        this.projet = projet;
     }
 
     /**
@@ -212,6 +221,10 @@ public class Tache implements Comparable<Tache> {
 
     public Utilisateur getAssigne() {
         return assigne;
+    }
+
+    public Projet getProjet() {
+        return projet;
     }
 
     /** Vue non modifiable des étiquettes. */
