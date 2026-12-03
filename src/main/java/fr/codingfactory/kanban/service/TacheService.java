@@ -3,6 +3,8 @@ package fr.codingfactory.kanban.service;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.repository.TacheRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
@@ -38,4 +40,8 @@ public class TacheService {
         return taches.findAll(tri);
     }
 
+    // US-11 : une page de tâches (numéro, taille et tri choisis par l'appelant)
+    public Page<Tache> listerParPage(Pageable page) {
+        return taches.findAll(page);
+    }
 }
