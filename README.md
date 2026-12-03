@@ -72,6 +72,7 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
 | US-10 | Limiter les tâches en cours par personne | ✅ |
+| US-11 | Trier et paginer les listes | ✅ |
 
 ## Choix de conception
 
@@ -120,6 +121,33 @@ kanban.limite-en-cours=3
 
 Démonstration : `DemoKanban.demoUs10()` vérifie chaque personne. Avec `kanban.limite-en-cours=2`,
 Chloé (2 tâches en cours) est refusée.
+
+## US-11 : trier et paginer les listes
+
+Deux listes peuvent être triées et découpées en pages, **par la base** (`order by`, `offset`, `fetch first`) :
+
+| Liste | Tri | Pagination |
+|---|---|---|
+| toutes les tâches | `TacheService.lister(Sort)` | `TacheService.listerParPage(Pageable)` |
+| résultats de recherche | (via le `Pageable`) | `RechercheTachesService.rechercherParPage(..., Pageable)` |
+
+- `findAll(Sort)` et `findAll(Pageable)` sont fournis par `JpaRepository` : rien à écrire dans le repository.
+- La recherche paginée est une nouvelle `@Query` avec une **`countQuery`** : `select count(distinct t)`.
+  Le `distinct` évite de compter deux fois une tâche qui a plusieurs étiquettes.
+- On demande une page avec `PageRequest.of(numero, taille, Sort.by("attribut"))` ; les pages sont
+  numérotées à partir de 0. Une `Page` donne aussi le nombre total de tâches et de pages.
+
+Points d'attention :
+- **Priorité** : elle est stockée en texte (`EnumType.STRING`), donc un tri par la base sur `priorite`
+  serait alphabétique (BASSE, CRITIQUE, HAUTE, MOYENNE). Pour trier par importance, on garde le
+  `compareTo` de `Tache` (tri en Java).
+- **Échéances vides** : en tri croissant par la base, H2 place les tâches sans échéance **en premier**,
+  alors que le `compareTo` de `Tache` les place en dernier.
+- **N + 1** : `show-sql` montre une requête par assigné et par liste d'étiquettes après chaque page
+  (piste d'optimisation : `@EntityGraph`, bonus).
+
+Démonstration : `DemoKanban.demoUs11()`. La recherche « étiquette back », par pages de 2,
+donne 5 tâches sur 3 pages.
 
 ## Ce qui n'a pas été fait
 
