@@ -69,9 +69,10 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | US-1 | Données conservées à l'arrêt du programme | ✅ |
 | US-2 | Gérer les tâches | ⬜ |
 | US-3 | Gérer les utilisateurs | ⬜ |
-| US-4 | Rechercher des tâches | ⬜ |
+| US-4 | Rechercher des tâches | ✅ |
 | US-5 | Organiser les tâches en projets | ⬜ |
 | US-9 | Statistiques calculées par la base | ✅ |
+| US-10 | Limiter les tâches en cours par personne | ✅ |
 
 ## Choix de conception
 
@@ -80,6 +81,47 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 - **`equals` sur l'id, `hashCode` constant** : l'id vaut `null` avant le premier `save`, puis reçoit une valeur. Un hashCode basé sur l'id changerait et rendrait les `HashSet` incohérents.
 - **Données de démonstration créées au premier lancement seulement** : `DemoKanban` vérifie d'abord si la base contient des utilisateurs.
 - **Records pour les résultats de statistiques** : `ChargeUtilisateur` et `TacheEnRetard` ne sont pas des entités (pas de table). Ce sont des résultats de calcul en lecture seule, remplis directement par les requêtes JPQL.
+
+## US-4 : la recherche de tâches
+
+Service : `RechercheTachesService` (package `service`), qui utilise `TacheRepository`.
+
+**Requêtes dérivées** (un critère à la fois, Spring déduit la requête du nom de la méthode) :
+
+| Méthode | Recherche |
+|---|---|
+| `findByStatut` | par statut |
+| `findByPriorite` | par priorité |
+| `findByAssigneId` | par personne assignée (on traverse la relation `assigne`) |
+| `findByTitreContainingIgnoreCase` | par mot du titre, sans tenir compte de la casse |
+
+**Requête JPQL `@Query` `rechercher`** : tous les critères à la fois, facultatifs et combinables.
+- Chaque critère s'écrit `(:critere is null or ...)` : un paramètre `null` désactive son filtre.
+- `left join t.etiquettes e` permet de chercher par étiquette ; `distinct` retire les doublons
+  créés par cette jointure (une tâche avec deux étiquettes apparaîtrait deux fois).
+- `lower(...)` des deux côtés rend la recherche insensible à la casse.
+- Le service transforme un texte vide ou fait d'espaces en `null`, pour que le critère soit ignoré.
+
+Exemple : `rechercher(Statut.EN_COURS, null, null, null, "back")` renvoie les tâches en cours étiquetées « back ».
+
+## US-10 : limite de tâches en cours par personne
+
+La limite est réglée dans `application.properties`, sans toucher au code Java :
+```properties
+kanban.limite-en-cours=3
+```
+
+- `LimiteEnCoursService.verifier(Utilisateur)` compte les tâches EN_COURS de la personne
+  avec la requête dérivée `countByAssigneIdAndStatut`, et lance une `LimiteEnCoursException`
+  si la limite est déjà atteinte.
+- La limite est lue avec `@Value("${kanban.limite-en-cours}")`.
+- Le comptage est fait **par la base** (`select count(*)`), et pas en chargeant toutes les tâches en Java.
+- Une tâche sans assigné n'est soumise à aucune limite.
+- La vérification est appelée par `TacheService` (US-2) quand une tâche passe EN_COURS,
+  ou quand on assigne une tâche déjà EN_COURS.
+
+Démonstration : `DemoKanban.demoUs10()` vérifie chaque personne. Avec `kanban.limite-en-cours=2`,
+Chloé (2 tâches en cours) est refusée.
 
 ## Ce qui n'a pas été fait
 
