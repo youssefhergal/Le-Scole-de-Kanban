@@ -15,6 +15,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -73,6 +74,11 @@ public class Tache implements Comparable<Tache> {
     @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ChangementStatut> historique = new ArrayList<>();
 
+    // US-6 : commentaires de la tâche, chargés avec la tâche pour un listage direct
+    @OneToMany(mappedBy = "tache", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderBy("date ASC")
+    private List<Commentaire> commentaires = new ArrayList<>();
+
     /** Utilisé par Hibernate pour recréer l'objet à partir d'une ligne de la base. */
     protected Tache() {
     }
@@ -83,6 +89,21 @@ public class Tache implements Comparable<Tache> {
         this.priorite = Objects.requireNonNull(priorite, "La priorité est obligatoire");
         this.echeance = echeance;
         this.statut = Statut.A_FAIRE;
+    }
+
+    // ---------- US-6 : commentaires ----------
+
+    /**
+     * Ajoute un commentaire à cette tâche.
+     */
+    public Commentaire commenter(Utilisateur auteur, String texte) {
+        Objects.requireNonNull(auteur, "L'auteur du commentaire est obligatoire");
+        if (texte == null || texte.isBlank()) {
+            throw new IllegalArgumentException("Le texte du commentaire ne peut pas être vide");
+        }
+        Commentaire c = new Commentaire(this, auteur, null, texte.strip());
+        commentaires.add(c);
+        return c;
     }
 
     public Tache(String titre, Priorite priorite) {
@@ -196,6 +217,11 @@ public class Tache implements Comparable<Tache> {
     /** Vue non modifiable des étiquettes. */
     public Set<String> getEtiquettes() {
         return Collections.unmodifiableSet(etiquettes);
+    }
+
+    /** Vue non modifiable des commentaires, en ordre chronologique (plus anciens d'abord). */
+    public List<Commentaire> getCommentaires() {
+        return Collections.unmodifiableList(commentaires);
     }
 
     // ---------- equals / hashCode / compareTo / toString ----------
