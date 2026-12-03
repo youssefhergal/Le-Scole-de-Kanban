@@ -3,6 +3,8 @@ package fr.codingfactory.kanban.repository;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,4 +40,32 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
 
     // US-10 : nombre de tâches d'une personne dans un statut donné
     long countByAssigneIdAndStatut(Long idAssigne, Statut statut);
+
+    // US-11 : la même recherche, triée et découpée en pages
+    @Query(value = """
+            select distinct t from Tache t
+            left join t.assigne a
+            left join t.etiquettes e
+            where (:statut is null or t.statut = :statut)
+              and (:priorite is null or t.priorite = :priorite)
+              and (:idAssigne is null or a.id = :idAssigne)
+              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
+              and (:etiquette is null or lower(e) = lower(:etiquette))
+            """,
+            countQuery = """
+            select count(distinct t) from Tache t
+            left join t.assigne a
+            left join t.etiquettes e
+            where (:statut is null or t.statut = :statut)
+              and (:priorite is null or t.priorite = :priorite)
+              and (:idAssigne is null or a.id = :idAssigne)
+              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
+              and (:etiquette is null or lower(e) = lower(:etiquette))
+            """)
+    Page<Tache> rechercherParPage(@Param("statut") Statut statut,
+                                  @Param("priorite") Priorite priorite,
+                                  @Param("idAssigne") Long idAssigne,
+                                  @Param("mot") String mot,
+                                  @Param("etiquette") String etiquette,
+                                  Pageable page);
 }

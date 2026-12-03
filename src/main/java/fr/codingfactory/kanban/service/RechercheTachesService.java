@@ -4,6 +4,8 @@ import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Statut;
 import fr.codingfactory.kanban.model.Tache;
 import fr.codingfactory.kanban.repository.TacheRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -20,6 +22,13 @@ public class RechercheTachesService {
                                   String motDuTitre,
                                   String etiquette) {
         return taches.rechercher(statut, priorite, idAssigne, nettoyer(motDuTitre), nettoyer(etiquette));
+    }
+
+    // US-11 : la même recherche, triée et découpée en pages
+    public Page<Tache> rechercherParPage(Statut statut, Priorite priorite, Long idAssigne,
+                                         String motDuTitre, String etiquette, Pageable page) {
+        return taches.rechercherParPage(statut, priorite, idAssigne,
+                nettoyer(motDuTitre), nettoyer(etiquette), page);
     }
 
     public List<Tache> parStatut(Statut statut) {
