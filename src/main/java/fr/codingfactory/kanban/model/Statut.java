@@ -29,6 +29,7 @@ public enum Statut {
         };
     }
 
+    /** @return {@code true} pour TERMINEE, la dernière colonne du tableau */
     public boolean estDernier() {
         return this == TERMINEE;
     }

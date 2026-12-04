@@ -27,10 +27,16 @@ public class ProjetService {
         this.tacheService = tacheService;
     }
 
+    /**
+     * @param nom nom du projet, obligatoire
+     * @return le projet créé
+     * @throws IllegalArgumentException si le nom est vide
+     */
     public Projet creer(String nom) {
         return projets.save(new Projet(nom));
     }
 
+    /** @return tous les projets */
     @Transactional(readOnly = true)
     public List<Projet> lister() {
         return projets.findAll();

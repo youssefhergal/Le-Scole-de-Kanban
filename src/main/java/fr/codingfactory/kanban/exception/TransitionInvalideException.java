@@ -3,13 +3,18 @@ package fr.codingfactory.kanban.exception;
 import fr.codingfactory.kanban.model.Statut;
 
 /**
- * Levée quand une tâche tente un changement de statut interdit.
+ * Levée quand une tâche tente un changement de statut interdit :
+ * TERMINEE vers A_FAIRE, A_FAIRE vers TERMINEE, ou faire avancer une tâche déjà terminée.
  */
 public class TransitionInvalideException extends KanbanException {
 
     private final Statut depart;
     private final Statut arrivee;
 
+    /**
+     * @param depart  statut actuel de la tâche
+     * @param arrivee statut refusé
+     */
     public TransitionInvalideException(Statut depart, Statut arrivee) {
         super("Transition interdite : " + depart + " -> " + arrivee);
         this.depart = depart;
@@ -23,10 +28,12 @@ public class TransitionInvalideException extends KanbanException {
         this.arrivee = null;
     }
 
+    /** @return le statut de départ */
     public Statut getDepart() {
         return depart;
     }
 
+    /** @return le statut refusé, ou {@code null} pour une tâche terminée qu'on fait avancer */
     public Statut getArrivee() {
         return arrivee;
     }

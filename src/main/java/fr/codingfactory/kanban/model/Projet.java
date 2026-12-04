@@ -37,6 +37,10 @@ public class Projet {
     protected Projet() {
     }
 
+    /**
+     * @param nom nom du projet, obligatoire (espaces de début et de fin retirés)
+     * @throws IllegalArgumentException si le nom est vide
+     */
     public Projet(String nom) {
         if (nom == null || nom.isBlank()) {
             throw new IllegalArgumentException("Le nom du projet est obligatoire");

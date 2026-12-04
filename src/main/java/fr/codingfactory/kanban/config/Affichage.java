@@ -35,26 +35,50 @@ final class Affichage {
         return COULEURS ? "\u001B[" + code + "m" + texte + "\u001B[0m" : texte;
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en gras (inchangé si les couleurs sont désactivées)
+     */
     static String gras(String texte) {
         return ansi("1", texte);
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en gris (inchangé si les couleurs sont désactivées)
+     */
     static String gris(String texte) {
         return ansi("90", texte);
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en rouge (inchangé si les couleurs sont désactivées)
+     */
     static String rouge(String texte) {
         return ansi("31", texte);
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en vert (inchangé si les couleurs sont désactivées)
+     */
     static String vert(String texte) {
         return ansi("32", texte);
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en jaune (inchangé si les couleurs sont désactivées)
+     */
     static String jaune(String texte) {
         return ansi("33", texte);
     }
 
+    /**
+     * @param texte le texte à colorer
+     * @return le texte en cyan (inchangé si les couleurs sont désactivées)
+     */
     static String cyan(String texte) {
         return ansi("36", texte);
     }
@@ -78,16 +102,24 @@ final class Affichage {
         System.out.println(cyan(gras(debut + "═".repeat(Math.max(3, LARGEUR - debut.length())))));
     }
 
+    /** Titre secondaire, en gras, à l'intérieur d'une section. */
     static void sousTitre(String texte) {
         System.out.println("  " + gras(texte));
     }
 
     // ---------- Messages ----------
 
+    /** Une ligne de texte, en retrait. */
     static void info(String texte) {
         System.out.println("  " + texte);
     }
 
+    /**
+     * Une opération réussie : {@code [ OK  ] opération  texte}.
+     *
+     * @param operation ce qui a été fait (« Créée », « Avancée »...)
+     * @param texte     le résultat, en général le {@link #resume(Tache) résumé} de la tâche
+     */
     static void ok(String operation, String texte) {
         System.out.println("  " + vert("[ OK  ]") + " " + completer(operation, 10) + " " + texte);
     }
@@ -97,6 +129,7 @@ final class Affichage {
         System.out.println("  " + jaune("[REFUS]") + " " + completer(cas, 28) + " " + gris(message));
     }
 
+    /** Un message d'erreur en rouge : {@code Erreur : message}. */
     static void erreur(String message) {
         System.out.println("  " + rouge("Erreur : " + message));
     }
@@ -112,6 +145,12 @@ final class Affichage {
     }
 
     /** Un critère de recherche et les tâches trouvées (numéro et titre). */
+    /**
+     * Le résultat d'une recherche, avec le nombre de tâches trouvées.
+     *
+     * @param critere la recherche faite
+     * @param taches  les tâches trouvées
+     */
     static void resultat(String critere, List<Tache> taches) {
         resultat(critere, taches.size() + " tâche(s)", taches);
     }
@@ -202,6 +241,10 @@ final class Affichage {
     /** Texte d'une case et la couleur à lui appliquer une fois mis à la bonne largeur. */
     record Cellule(String texte, UnaryOperator<String> style) {
 
+        /**
+         * @param texte le texte de la case
+         * @return une case sans couleur
+         */
         static Cellule de(String texte) {
             return new Cellule(texte, UnaryOperator.identity());
         }

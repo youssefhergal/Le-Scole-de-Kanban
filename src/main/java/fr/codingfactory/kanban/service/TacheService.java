@@ -36,28 +36,50 @@ public class TacheService {
         this.limiteEnCoursService = limiteEnCoursService;
     }
 
+    /**
+     * Enregistre une tâche déjà construite (utilisé pour le jeu de données de démonstration).
+     *
+     * @param tache la tâche à enregistrer
+     * @return la tâche enregistrée, avec son identifiant
+     */
     public Tache enregistrer(Tache tache) {
         return taches.save(tache);
     }
 
+    /** @return toutes les tâches, avec leur personne, projet et étiquettes */
     @Transactional(readOnly = true)
     public List<Tache> lister() {
         return taches.findAll();
     }
 
+    /**
+     * @param id identifiant de la tâche
+     * @return la tâche
+     * @throws TacheIntrouvableException si aucune tâche n'a cet identifiant
+     */
     @Transactional(readOnly = true)
     public Tache trouver(Long id) {
         return taches.findById(id)
                 .orElseThrow(() -> new TacheIntrouvableException(id));
     }
 
-    // US-11 : toutes les tâches, triées selon le tri choisi par l'appelant
+    /**
+     * US-11 : toutes les tâches, triées par la base.
+     *
+     * @param tri le tri choisi par l'appelant, par exemple {@code Sort.by("echeance")}
+     * @return les tâches triées
+     */
     @Transactional(readOnly = true)
     public List<Tache> lister(Sort tri) {
         return taches.findAll(tri);
     }
 
-    // US-11 : une page de tâches (numéro, taille et tri choisis par l'appelant)
+    /**
+     * US-11 : une page de tâches.
+     *
+     * @param page numéro, taille et tri de la page
+     * @return la page demandée, avec le nombre total de tâches et de pages
+     */
     @Transactional(readOnly = true)
     public Page<Tache> listerParPage(Pageable page) {
         return taches.findAll(page);
@@ -65,10 +87,31 @@ public class TacheService {
 
     // ---------- US-2 : gérer les tâches ----------
 
+    /**
+     * Crée une tâche dans la colonne A_FAIRE.
+     *
+     * @param titre       titre obligatoire
+     * @param description description, facultative
+     * @param priorite    priorité obligatoire
+     * @param echeance    échéance, facultative
+     * @return la tâche créée
+     * @throws IllegalArgumentException si le titre est vide
+     */
     public Tache creer(String titre, String description, Priorite priorite, LocalDate echeance) {
         return taches.save(new Tache(titre, description, priorite, echeance));
     }
 
+    /**
+     * Remplace le titre, la description, la priorité et l'échéance d'une tâche.
+     *
+     * @param id          identifiant de la tâche
+     * @param titre       nouveau titre, obligatoire
+     * @param description nouvelle description, ou {@code null}
+     * @param priorite    nouvelle priorité, obligatoire
+     * @param echeance    nouvelle échéance, ou {@code null}
+     * @return la tâche modifiée
+     * @throws TacheIntrouvableException si la tâche n'existe pas
+     */
     public Tache modifier(Long id, String titre, String description, Priorite priorite, LocalDate echeance) {
         Tache tache = trouver(id);
         tache.renommer(titre);
@@ -78,13 +121,27 @@ public class TacheService {
         return tache;
     }
 
+    /**
+     * @param id        identifiant de la tâche
+     * @param etiquette l'étiquette à ajouter, non vide
+     * @return la tâche modifiée
+     * @throws TacheIntrouvableException si la tâche n'existe pas
+     */
     public Tache ajouterEtiquette(Long id, String etiquette) {
         Tache tache = trouver(id);
         tache.ajouterEtiquette(etiquette);
         return tache;
     }
 
-    /** Passe la tâche dans la colonne suivante (A_FAIRE -> EN_COURS -> EN_REVUE -> TERMINEE). */
+    /**
+     * Passe la tâche dans la colonne suivante (A_FAIRE -> EN_COURS -> EN_REVUE -> TERMINEE).
+     *
+     * @param id identifiant de la tâche
+     * @return la tâche modifiée
+     * @throws TacheIntrouvableException                                     si la tâche n'existe pas
+     * @throws fr.codingfactory.kanban.exception.TransitionInvalideException si la tâche est déjà terminée
+     * @throws fr.codingfactory.kanban.exception.LimiteEnCoursException      si la personne a atteint sa limite
+     */
     public Tache faireAvancer(Long id) {
         Tache tache = trouver(id);
         if (!tache.getStatut().estDernier()) {
@@ -94,6 +151,17 @@ public class TacheService {
         return tache;
     }
 
+    /**
+     * Déplace une tâche dans une autre colonne. Entrer dans EN_COURS vérifie la limite
+     * de tâches en cours de la personne assignée (US-10) ; le changement est historisé (US-8).
+     *
+     * @param id            identifiant de la tâche
+     * @param nouveauStatut la colonne d'arrivée
+     * @return la tâche modifiée
+     * @throws TacheIntrouvableException                                           si la tâche n'existe pas
+     * @throws fr.codingfactory.kanban.exception.TransitionInvalideException       pour une transition interdite
+     * @throws fr.codingfactory.kanban.exception.LimiteEnCoursException            si la personne a atteint sa limite
+     */
     public Tache changerStatut(Long id, Statut nouveauStatut) {
         Tache tache = trouver(id);
         verifierLimiteSiEntreEnCours(tache.getAssigne(), tache.getStatut(), nouveauStatut);
@@ -102,8 +170,15 @@ public class TacheService {
     }
 
     /**
+     * Confie une tâche à une personne. Si la tâche est déjà EN_COURS, elle compte dans la limite
+     * de sa nouvelle personne (US-10).
+     *
+     * @param tacheId       identifiant de la tâche
+     * @param utilisateurId identifiant de la personne
+     * @return la tâche modifiée
      * @throws TacheIntrouvableException                                         tâche inconnue
      * @throws fr.codingfactory.kanban.exception.UtilisateurIntrouvableException utilisateur inconnu
+     * @throws fr.codingfactory.kanban.exception.LimiteEnCoursException          si la personne a atteint sa limite
      */
     public Tache assigner(Long tacheId, Long utilisateurId) {
         Tache tache = trouver(tacheId);
@@ -116,6 +191,12 @@ public class TacheService {
         return tache;
     }
 
+    /**
+     * Supprime la tâche, ses commentaires et son historique.
+     *
+     * @param id identifiant de la tâche
+     * @throws TacheIntrouvableException si la tâche n'existe pas
+     */
     public void supprimer(Long id) {
         taches.delete(trouver(id));
     }

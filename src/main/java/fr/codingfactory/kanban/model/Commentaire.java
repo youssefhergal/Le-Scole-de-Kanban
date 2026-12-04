@@ -39,6 +39,14 @@ public class Commentaire {
     protected Commentaire() {
     }
 
+    /**
+     * @param tache  la tâche commentée, obligatoire
+     * @param auteur l'auteur du commentaire, obligatoire
+     * @param date   date du commentaire ; {@code null} pour maintenant
+     * @param texte  le commentaire, non vide
+     * @throws IllegalArgumentException si le texte est vide
+     * @throws NullPointerException     si la tâche ou l'auteur manque
+     */
     public Commentaire(Tache tache, Utilisateur auteur, LocalDateTime date, String texte) {
         this.tache = Objects.requireNonNull(tache, "La tâche est obligatoire");
         this.auteur = Objects.requireNonNull(auteur, "L'auteur est obligatoire");

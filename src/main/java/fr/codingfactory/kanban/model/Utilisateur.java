@@ -26,6 +26,11 @@ public class Utilisateur {
     protected Utilisateur() {
     }
 
+    /**
+     * @param nom   nom affiché, obligatoire
+     * @param email adresse contenant un {@code @} ; enregistrée en minuscules
+     * @throws IllegalArgumentException si le nom est vide ou l'email invalide
+     */
     public Utilisateur(String nom, String email) {
         if (nom == null || nom.isBlank()) {
             throw new IllegalArgumentException("Le nom de l'utilisateur ne peut pas être vide");

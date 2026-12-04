@@ -14,6 +14,13 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/**
+ * Accès en base aux tâches : recherches (US-4), comptage pour la limite en cours (US-10),
+ * tri et pagination (US-11), tâches d'un projet (US-5).
+ * <p>
+ * Les recherches simples et {@code findAll} chargent la personne, le projet et les étiquettes
+ * dans la même requête ({@code @EntityGraph}) pour éviter le problème N+1.
+ */
 public interface TacheRepository extends JpaRepository<Tache, Long> {
 
     // ---------- Bonus N+1 : la personne, le projet et les étiquettes chargés avec les tâches, en une requête ----------

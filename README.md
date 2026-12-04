@@ -136,6 +136,18 @@ email (UNIQUE)        └──────  assigne_id (FK, nullable)
 | `exception` | Exceptions métier (`KanbanException` et ses sous-classes) |
 | `config` | Données de démo (`DonneesDemo`), démonstration (`DemoKanban`), menu console (`MenuConsole`), mise en forme (`Affichage`) |
 
+## Documentation du code (Javadoc)
+
+```bash
+mvn clean javadoc:javadoc
+```
+
+La documentation est générée dans `target/reports/apidocs` : ouvrir `index.html` dans un navigateur.
+Elle décrit chaque package (couches de l'application), chaque classe et les méthodes publiques :
+paramètres, valeur retournée et exceptions métier levées. Les classes internes au package `config`
+(comme `Affichage`) sont incluses. `clean` est nécessaire : sans lui, une documentation déjà générée
+n'est pas mise à jour.
+
 ## User stories terminées
 
 | US | Description | Statut |

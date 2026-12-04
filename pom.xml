@@ -79,6 +79,25 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+
+            <!-- Documentation : "mvn javadoc:javadoc" génère le site dans target/reports/apidocs -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <configuration>
+                    <!-- classes et méthodes « package » incluses : Affichage, l'outil de mise en forme de la console -->
+                    <show>package</show>
+                    <encoding>UTF-8</encoding>
+                    <docencoding>UTF-8</docencoding>
+                    <charset>UTF-8</charset>
+                    <locale>fr</locale>
+                    <windowtitle>Kanban Board - Documentation</windowtitle>
+                    <doctitle>Kanban Board - documentation du code</doctitle>
+                    <bottom>Projet Kanban Board - Coding Factory</bottom>
+                    <!-- les getters évidents ne sont pas documentés : pas d'avertissement « no comment » -->
+                    <doclint>all,-missing</doclint>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

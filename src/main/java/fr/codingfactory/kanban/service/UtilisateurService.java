@@ -18,6 +18,15 @@ public class UtilisateurService {
         this.utilisateurs = utilisateurs;
     }
 
+    /**
+     * Crée un utilisateur après avoir vérifié en base que son email n'est pas déjà utilisé.
+     *
+     * @param nom   nom, obligatoire
+     * @param email email valide, unique (sans tenir compte de la casse)
+     * @return l'utilisateur créé
+     * @throws KanbanException          si l'email est déjà utilisé
+     * @throws IllegalArgumentException si le nom est vide ou l'email invalide
+     */
     public Utilisateur creer(String nom, String email) {
         // Vérification par requête que l'email n'est pas déjà utilisé (exigence métier)
         if (email != null && utilisateurs.existsByEmailIgnoreCase(email)) {
@@ -26,12 +35,17 @@ public class UtilisateurService {
         return utilisateurs.save(new Utilisateur(nom, email));
     }
 
-    /** @throws UtilisateurIntrouvableException si aucun utilisateur n'a cet identifiant */
+    /**
+     * @param id identifiant de l'utilisateur
+     * @return l'utilisateur
+     * @throws UtilisateurIntrouvableException si aucun utilisateur n'a cet identifiant
+     */
     public Utilisateur trouver(Long id) {
         return utilisateurs.findById(id)
                 .orElseThrow(() -> new UtilisateurIntrouvableException(id));
     }
 
+    /** @return le nombre d'utilisateurs en base */
     public long compter() {
         return utilisateurs.count();
     }
