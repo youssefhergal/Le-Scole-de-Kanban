@@ -3,6 +3,9 @@ package fr.codingfactory.kanban.config;
 import fr.codingfactory.kanban.exception.TacheIntrouvableException;
 import fr.codingfactory.kanban.model.Priorite;
 import fr.codingfactory.kanban.model.Tache;
+import fr.codingfactory.kanban.service.HistoriqueService;
+import fr.codingfactory.kanban.service.LimiteEnCoursService;
+import fr.codingfactory.kanban.service.ProjetService;
 import fr.codingfactory.kanban.service.RechercheTachesService;
 import fr.codingfactory.kanban.service.TacheService;
 import fr.codingfactory.kanban.service.UtilisateurService;
@@ -31,14 +34,16 @@ class MenuConsoleTest {
     void setUp() {
         tacheService = mock(TacheService.class);
         rechercheTachesService = mock(RechercheTachesService.class);
-        menu = new MenuConsole(tacheService, mock(UtilisateurService.class), rechercheTachesService);
+        menu = new MenuConsole(tacheService, mock(UtilisateurService.class), rechercheTachesService,
+                mock(ProjetService.class), mock(HistoriqueService.class), mock(LimiteEnCoursService.class),
+                mock(DemoKanban.class));
     }
 
     @Test
     void uneErreurMetier_estAffichee_etLeMenuContinue(CapturedOutput sortie) {
         when(tacheService.faireAvancer(99L)).thenThrow(new TacheIntrouvableException(99L));
 
-        saisir("3", "99", "1", "0");
+        saisir("5", "99", "1", "0");
 
         assertThat(sortie).contains("Erreur : Tâche #99 introuvable", "Au revoir !");
         verify(tacheService).lister();
@@ -46,10 +51,10 @@ class MenuConsoleTest {
 
     @Test
     void uneSaisieInvalide_nArretePasLeMenu(CapturedOutput sortie) {
-        saisir("3", "abc", "2", "Titre", "", "9", "2", "Titre", "", "", "demain", "7", "0");
+        saisir("5", "abc", "3", "Titre", "", "9", "3", "Titre", "", "", "demain", "42", "0");
 
         assertThat(sortie).contains("Nombre attendu : abc", "Choix hors de la liste : 9",
-                "Date invalide : demain", "Choix inconnu : 7", "Au revoir !");
+                "Date invalide : demain", "Choix inconnu : 42", "Au revoir !");
         verifyNoInteractions(tacheService);
     }
 
@@ -58,21 +63,21 @@ class MenuConsoleTest {
         when(tacheService.creer("Titre", null, Priorite.MOYENNE, null))
                 .thenReturn(new Tache("Titre", Priorite.MOYENNE));
 
-        saisir("2", "Titre", "", "", "", "0");
+        saisir("3", "Titre", "", "", "", "0");
 
         verify(tacheService).creer("Titre", null, Priorite.MOYENNE, null);
     }
 
     @Test
     void rechercher_sansCritere_ignoreLesSaisiesVides() {
-        saisir("4", "", "", "", "", "", "0");
+        saisir("11", "", "", "", "", "", "0");
 
         verify(rechercheTachesService).rechercher(null, null, null, "", "");
     }
 
     @Test
     void laFinDeLaSaisie_quitteProprement(CapturedOutput sortie) {
-        saisir("2");
+        saisir("3");
 
         assertThat(sortie).contains("Au revoir !");
     }
