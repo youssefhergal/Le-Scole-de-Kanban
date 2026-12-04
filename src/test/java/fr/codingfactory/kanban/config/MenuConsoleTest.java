@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.InvalidDataAccessResourceUsageException;
 
 import java.util.Scanner;
 
@@ -73,6 +74,17 @@ class MenuConsoleTest {
         saisir("11", "", "", "", "", "", "0");
 
         verify(rechercheTachesService).rechercher(null, null, null, "", "");
+    }
+
+    @Test
+    void uneErreurDeBase_estAffichee_etLeMenuContinue(CapturedOutput sortie) {
+        when(rechercheTachesService.rechercher(null, null, null, "", ""))
+                .thenThrow(new InvalidDataAccessResourceUsageException("lower(bytea) n'existe pas"));
+
+        saisir("11", "", "", "", "", "", "1", "0");
+
+        assertThat(sortie).contains("problème d'accès à la base : lower(bytea) n'existe pas", "Au revoir !");
+        verify(tacheService).lister();
     }
 
     @Test
