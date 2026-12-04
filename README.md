@@ -2,17 +2,6 @@
 
 Application de gestion de tâches en Spring Boot, dont les données sont enregistrées avec JPA dans une base H2.
 
-## Équipe et rôles
-
-| Membre | Mardi | Mercredi | Jeudi | Vendredi |
-|---|---|---|---|---|
-| Nom 1 | PO | | | |
-| Nom 2 | SM | | | |
-| Nom 3 | | | | |
-
-PO = Product Owner, SM = Scrum Master. Les deux rôles changent chaque jour.
-
-Tableau d'équipe : *(lien GitHub Projects ou capture)*
 
 ## Lancer l'application
 
