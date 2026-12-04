@@ -315,18 +315,21 @@ public class DemoKanban {
 
     // ---------- US-11 : tri et pagination ----------
 
+    /** Échéance la plus proche d'abord, sans échéance à la fin ; l'id départage pour une pagination stable. */
+    private static final Sort PAR_ECHEANCE = Sort.by(Sort.Order.asc("echeance").nullsLast(), Sort.Order.asc("id"));
+
     private void demoUs11() {
         section("US-11 : tri et pagination");
 
-        // 1. tri par la base
-        resultat("Toutes, triées par échéance", tacheService.lister(Sort.by("echeance")));
+        // 1. tri par la base : sans échéance en dernier (H2 et PostgreSQL ne placent pas les NULL au même endroit)
+        resultat("Toutes, triées par échéance", tacheService.lister(PAR_ECHEANCE));
 
         // 2. une page de toutes les tâches
         afficherPage("Toutes, 5 par page, par titre",
                 tacheService.listerParPage(PageRequest.of(0, 5, Sort.by("titre"))));
 
         // 3. la recherche paginée, en parcourant toutes les pages
-        Pageable demande = PageRequest.of(0, 2, Sort.by("echeance"));
+        Pageable demande = PageRequest.of(0, 2, PAR_ECHEANCE);
         Page<Tache> page;
         do {
             page = rechercheTachesService.rechercherParPage(null, null, null, null, "back", demande);
