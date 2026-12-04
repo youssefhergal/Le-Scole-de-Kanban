@@ -87,6 +87,16 @@ public class Tache implements Comparable<Tache> {
     protected Tache() {
     }
 
+    /**
+     * Crée une tâche dans la colonne A_FAIRE, non assignée.
+     *
+     * @param titre       titre obligatoire (espaces de début et de fin retirés)
+     * @param description description libre, facultative
+     * @param priorite    priorité obligatoire
+     * @param echeance    date limite, facultative
+     * @throws IllegalArgumentException si le titre est vide
+     * @throws NullPointerException     si la priorité manque
+     */
     public Tache(String titre, String description, Priorite priorite, LocalDate echeance) {
         this.titre = validerTitre(titre);
         this.description = description;
@@ -110,12 +120,24 @@ public class Tache implements Comparable<Tache> {
         return c;
     }
 
+    /**
+     * Crée une tâche sans description ni échéance.
+     *
+     * @param titre    titre obligatoire
+     * @param priorite priorité obligatoire
+     */
     public Tache(String titre, Priorite priorite) {
         this(titre, null, priorite, null);
     }
 
     // ---------- Méthodes métier ----------
 
+    /**
+     * Confie la tâche à une personne. La limite de tâches en cours est vérifiée par
+     * {@link fr.codingfactory.kanban.service.TacheService#assigner}, pas ici.
+     *
+     * @param utilisateur la personne, ou {@code null} pour retirer l'assignation
+     */
     public void assigner(Utilisateur utilisateur) {
         this.assigne = utilisateur;
     }
@@ -157,10 +179,20 @@ public class Tache implements Comparable<Tache> {
         changerStatut(statut.suivant());
     }
 
+    /**
+     * @param nouveauTitre nouveau titre, obligatoire
+     * @throws IllegalArgumentException si le titre est vide
+     */
     public void renommer(String nouveauTitre) {
         this.titre = validerTitre(nouveauTitre);
     }
 
+    /**
+     * Ajoute une étiquette (sans doublon).
+     *
+     * @param etiquette texte de l'étiquette, non vide
+     * @throws IllegalArgumentException si l'étiquette est vide
+     */
     public void ajouterEtiquette(String etiquette) {
         if (etiquette == null || etiquette.isBlank()) {
             throw new IllegalArgumentException("Une étiquette ne peut pas être vide");
@@ -168,20 +200,27 @@ public class Tache implements Comparable<Tache> {
         etiquettes.add(etiquette.strip());
     }
 
+    /** @return {@code true} si l'échéance est passée et que la tâche n'est pas terminée */
     public boolean estEnRetard() {
         return echeance != null
                 && echeance.isBefore(LocalDate.now())
                 && statut != Statut.TERMINEE;
     }
 
+    /**
+     * @param nouvellePriorite nouvelle priorité, obligatoire
+     * @throws NullPointerException si la priorité manque
+     */
     public void changerPriorite(Priorite nouvellePriorite) {
         this.priorite = Objects.requireNonNull(nouvellePriorite, "La priorité ne peut pas être null");
     }
 
+    /** @param description nouvelle description, ou {@code null} pour l'effacer */
     public void setDescription(String description) {
         this.description = description;
     }
 
+    /** @param echeance nouvelle échéance, ou {@code null} pour la retirer */
     public void setEcheance(LocalDate echeance) {
         this.echeance = echeance;
     }
@@ -253,6 +292,10 @@ public class Tache implements Comparable<Tache> {
         return getClass().hashCode();
     }
 
+    /**
+     * Ordre naturel : priorité décroissante, puis échéance la plus proche
+     * (les tâches sans échéance en dernier), puis identifiant.
+     */
     @Override
     public int compareTo(Tache autre) {
         return ORDRE_NATUREL.compare(this, autre);

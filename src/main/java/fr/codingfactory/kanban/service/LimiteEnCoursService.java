@@ -15,11 +15,21 @@ public class LimiteEnCoursService {
     private final TacheRepository taches;
     private final long limite;
 
+    /**
+     * @param taches accès aux tâches, pour compter celles EN_COURS
+     * @param limite nombre maximum de tâches EN_COURS par personne ({@code kanban.limite-en-cours})
+     */
     public LimiteEnCoursService(TacheRepository taches, @Value("${kanban.limite-en-cours}") long limite) {
         this.taches = taches;
         this.limite = limite;
     }
 
+    /**
+     * Vérifie qu'une personne peut commencer une tâche de plus. Le comptage est fait par la base.
+     *
+     * @param utilisateur la personne ; {@code null} (tâche non assignée) n'est jamais limité
+     * @throws LimiteEnCoursException si la personne a déjà atteint la limite
+     */
     public void verifier(Utilisateur utilisateur) {
         if (utilisateur == null) {         //condition a voir supprimer avec la regle metier a decider
             return;                       // tâche assignée à personne : aucune limite à vérifier.
@@ -30,6 +40,7 @@ public class LimiteEnCoursService {
         }
     }
 
+    /** @return la limite configurée */
     public long getLimite() {
         return limite;
     }
