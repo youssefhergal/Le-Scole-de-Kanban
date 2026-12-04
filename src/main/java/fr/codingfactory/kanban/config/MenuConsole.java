@@ -17,6 +17,7 @@ import fr.codingfactory.kanban.service.UtilisateurService;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -123,6 +124,9 @@ public class MenuConsole {
             erreur(e.getMessage());
         } catch (DataIntegrityViolationException e) {
             erreur("donnée refusée par la base (texte trop long ?)");
+        } catch (DataAccessException e) {
+            // tout autre problème de base : on l'affiche et le menu continue, l'application ne s'arrête pas
+            erreur("problème d'accès à la base : " + e.getMostSpecificCause().getMessage());
         }
     }
 

@@ -49,6 +49,8 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
     List<Tache> findByTitreContainingIgnoreCase(String mot);
 
     // ---------- US-4 : recherche multicritère ----------
+    // Les paramètres texte sont convertis (cast ... as String) : sinon PostgreSQL reçoit un null sans type,
+    // le prend pour du binaire (bytea) et refuse lower(bytea). H2 n'a pas ce problème.
 
     @Query("""
             select distinct t from Tache t
@@ -57,8 +59,8 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
             where (:statut is null or t.statut = :statut)
               and (:priorite is null or t.priorite = :priorite)
               and (:idAssigne is null or a.id = :idAssigne)
-              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
-              and (:etiquette is null or lower(e) = lower(:etiquette))
+              and (cast(:mot as String) is null or lower(t.titre) like lower(concat('%', cast(:mot as String), '%')))
+              and (cast(:etiquette as String) is null or lower(e) = lower(cast(:etiquette as String)))
             """)
     List<Tache> rechercher(@Param("statut") Statut statut,
                            @Param("priorite") Priorite priorite,
@@ -81,8 +83,8 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
             where (:statut is null or t.statut = :statut)
               and (:priorite is null or t.priorite = :priorite)
               and (:idAssigne is null or a.id = :idAssigne)
-              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
-              and (:etiquette is null or lower(e) = lower(:etiquette))
+              and (cast(:mot as String) is null or lower(t.titre) like lower(concat('%', cast(:mot as String), '%')))
+              and (cast(:etiquette as String) is null or lower(e) = lower(cast(:etiquette as String)))
             """,
             countQuery = """
             select count(distinct t) from Tache t
@@ -91,8 +93,8 @@ public interface TacheRepository extends JpaRepository<Tache, Long> {
             where (:statut is null or t.statut = :statut)
               and (:priorite is null or t.priorite = :priorite)
               and (:idAssigne is null or a.id = :idAssigne)
-              and (:mot is null or lower(t.titre) like lower(concat('%', :mot, '%')))
-              and (:etiquette is null or lower(e) = lower(:etiquette))
+              and (cast(:mot as String) is null or lower(t.titre) like lower(concat('%', cast(:mot as String), '%')))
+              and (cast(:etiquette as String) is null or lower(e) = lower(cast(:etiquette as String)))
             """)
     Page<Tache> rechercherParPage(@Param("statut") Statut statut,
                                   @Param("priorite") Priorite priorite,
