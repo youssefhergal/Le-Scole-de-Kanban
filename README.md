@@ -1,5 +1,13 @@
 # KanbanBoard — la persistance
 
+**Collaborateurs :**
+
+- Youssef HERGAL
+- Wassila BELKHAMSA
+- Katia HAOUCHINE
+- Anthony GUERRAND
+- Mehrdad ZEINALI
+
 Application de gestion de tâches en Spring Boot, dont les données sont enregistrées avec JPA dans une base H2.
 
 
